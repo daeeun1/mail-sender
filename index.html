@@ -227,7 +227,7 @@ async function onToken(resp) {
     const info = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', {headers:{Authorization:'Bearer ' + token}})).json();
     me = {email: info.email, name: info.name || info.email.split('@')[0]};
     try { if (!$('sname').value) $('sname').value = localStorage.getItem('senderName') || me.name; } catch { $('sname').value = $('sname').value || me.name; }
-    renderWho(); loadHist(); syncFolders();
+    renderWho(); loadHist(); syncFolders().then(loadRemote);
   } catch (e) { renderWho('계정 정보를 불러오지 못했어요: ' + e.message); }
 }
 function initGoogle() {
@@ -374,6 +374,7 @@ $('send').onclick = async () => {
   $('send').disabled = false;
   if (!curBatch.items.length) hist = hist.filter(b => b !== curBatch), curBatch = null;
   saveHist();
+  if (LIVE && curBatch) saveRecord(curBatch).then(saveHist).catch(() => {});
 };
 
 // ================= 보낸 기록 · 회신 · 폴더 =================
@@ -478,11 +479,59 @@ $('moveBtn').onclick = async () => {
         if (ids.length && (add.length || remove.length)) await gapi('messages/batchModify', {method:'POST', body: JSON.stringify({ids, addLabelIds: add, removeLabelIds: remove.filter(x => !add.includes(x))})});
       }
       b.folder = target;
+      if (LIVE) await saveRecord(b);
     }
     saveHist(); hmsg(`${sel.length}개 묶음을 ${target ? `"${target}" 폴더로` : '폴더 밖으로'} 옮겼어요.`);
   } catch (e) { saveHist(); hmsg('옮기다가 문제가 생겼어요: ' + e.message, true); }
   $('moveBtn').disabled = false;
 };
+
+
+// ---- 보낸 기록을 내 Gmail 안에 저장 (숨김 라벨 '단체메일기록', 받은편지함에는 안 보임)
+// 묶음 하나 = 기록 메일 하나 (내용은 JSON). 어느 컴퓨터에서 로그인해도 이걸 읽어 목록을 다시 만들어요.
+const REC = '단체메일기록';
+let recLabelId = null;
+async function recLabel() {
+  if (recLabelId) return recLabelId;
+  const {labels = []} = await gapi('labels');
+  const l = labels.find(x => x.name === REC);
+  if (l) return recLabelId = l.id;
+  const n = await gapi('labels', {method:'POST', body: JSON.stringify({name: REC, labelListVisibility:'labelHide', messageListVisibility:'hide'})});
+  return recLabelId = n.id;
+}
+async function saveRecord(b) {
+  const lid = await recLabel();
+  const data = {v:1, id:b.id, date:b.date, subject:b.subject, folder:b.folder || '', items:b.items.map(({company, service, email, id, threadId}) => ({company, service, email, id, threadId}))};
+  const raw = buildRaw({name:'단체 메일 발송기', email: me.email}, me.email, '[단체메일 기록] ' + fill(b.subject, {}).trim(), JSON.stringify(data));
+  const old = b.recId;
+  const m = await gapi('messages', {method:'POST', body: JSON.stringify({raw, labelIds:[lid]})});
+  b.recId = m.id;
+  if (old) await gapi(`messages/${encodeURIComponent(old)}/trash`, {method:'POST'}).catch(() => {});
+}
+async function loadRemote() {
+  if (!LIVE || !me) return;
+  try {
+    const lid = await recLabel();
+    let ids = [], page = '';
+    do {
+      const r = await gapi(`messages?labelIds=${encodeURIComponent(lid)}&maxResults=100${page ? '&pageToken=' + encodeURIComponent(page) : ''}`);
+      ids = ids.concat((r.messages || []).map(m => m.id)); page = r.nextPageToken || '';
+    } while (page && ids.length < 500);
+    const known = new Map(hist.filter(b => b.recId).map(b => [b.recId, b]));
+    const remote = [];
+    for (const id of ids) {
+      if (known.has(id)) { remote.push(known.get(id)); continue; }
+      try { const m = await gapi(`messages/${encodeURIComponent(id)}?format=full`); const d = JSON.parse(textOf(m.payload)); if (d && d.id) remote.push({...d, recId: id}); } catch {}
+    }
+    const byId = new Map();
+    remote.forEach(b => { const o = byId.get(b.id); if (!o || o.recId < b.recId) byId.set(b.id, b); });
+    // 이 브라우저에만 있던 기록은 Gmail로 옮겨요
+    for (const b of hist) if (!byId.has(b.id)) { try { await saveRecord(b); } catch {} byId.set(b.id, b); }
+    hist = [...byId.values()].sort((a, b) => b.date - a.date);
+    folders = [...new Set([...folders, ...hist.map(b => b.folder).filter(Boolean)])];
+    saveHist();
+  } catch (e) { hmsg('Gmail에서 보낸 기록을 불러오지 못했어요: ' + e.message, true); }
+}
 
 // ---- 회신 확인: 보낸 메일의 대화(스레드)에서 내가 아닌 사람이 보낸 메일을 찾아요
 const decode64 = d => { try { const bin = atob(d.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); } catch { return ''; } };
