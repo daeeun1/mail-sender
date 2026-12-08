@@ -15,6 +15,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1c3d);--ink:light-dark(#0b1f4b,#e8ecf6);--mut:light-dark(#5a6788,#9aa6c4);--line:light-dark(#d6dcea,#22325c);--band:#0b1f4b;--acc:#e0115f;--ok:light-dark(#0a7a46,#4fd08f);--err:light-dark(#c4122f,#ff7088)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
 header{background:var(--band);color:#fff;padding:28px max(5vw,16px) 26px}
 header h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.1;text-wrap:balance}
@@ -32,6 +33,30 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid v
 .sform{border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:10px}
 select{min-height:44px}
 button.glogin{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.tabs{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}
+.tab{background:#ffffff1a;border-color:#ffffff33;color:#fff}
+.tab.on{background:#fff;color:var(--band);font-weight:700}
+.hgrid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px}
+@media(max-width:760px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+.fbtn{display:flex;justify-content:space-between;width:100%;text-align:left;margin-bottom:4px;border-color:transparent;background:transparent}
+.fbtn.on{background:var(--bg);border-color:var(--line);font-weight:700}
+.fbtn small{color:var(--mut)}
+.tool{margin-bottom:10px}.tool select{width:auto;flex:1;min-width:140px}
+.chk{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:400}
+.chk input{width:20px;height:20px}
+.batch{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--bg)}
+.bhead{display:flex;gap:10px;align-items:flex-start;padding:12px}
+.bhead input{width:20px;height:20px;margin-top:3px;flex:none}
+.bmain{flex:1;cursor:pointer}
+.bsub{font-weight:700}
+.bmeta{font-size:13px;color:var(--mut)}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--line);margin-left:6px}
+.tag.rep{background:var(--acc);color:#fff}
+.bbody{border-top:1px solid var(--line);padding:8px 12px 12px}
+.rrow{padding:8px 0;border-top:1px dashed var(--line);font-size:14px}.rrow:first-child{border-top:0}
+.reply{margin:6px 0 0 12px;padding:8px 10px;border-left:3px solid var(--acc);background:var(--panel);border-radius:4px}
+.reply pre{margin:4px 0 0;white-space:pre-wrap;font:14px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;max-height:240px;overflow:auto}
+.reply a{color:var(--acc)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 button.chip{min-height:34px;font-size:13px;padding:4px 10px}
@@ -51,7 +76,7 @@ td.x{width:44px}
 .card{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg)}
 .card .to{font-size:13px;color:var(--mut)}
 .card .sub{font-weight:700;margin:4px 0 8px}
-.card pre{margin:0;white-space:pre-wrap;font:14px/1.55 inherit;max-height:180px;overflow:auto}
+.card pre{margin:0;white-space:pre-wrap;font:14px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;max-height:180px;overflow:auto}
 .card .first{background:light-dark(#fde6ef,#4a0d27);border-radius:4px}
 .st{font-size:13px;font-weight:700;margin-top:10px}
 .st.ok{color:var(--ok)}.st.err{color:var(--err)}.st.wait{color:var(--mut)}
@@ -68,9 +93,13 @@ td.x{width:44px}
   <h1>단체 메일 발송기</h1>
   <p>같은 내용의 메일을 여러 업체에 한 번에 보냅니다. 첫 줄의 서비스명처럼 업체마다 달라지는 부분만 자동으로 바뀝니다.</p>
   <span class="mode" id="mode">미리보기 화면: 실제로는 발송되지 않습니다 (로그인도 예시입니다)</span>
+  <nav class="tabs" role="tablist">
+    <button class="tab on" id="tabSend" role="tab">메일 보내기</button>
+    <button class="tab" id="tabHist" role="tab">보낸 기록 · 회신</button>
+  </nav>
 </header>
 
-<main>
+<main id="sendView">
   <section>
     <h2>1. 메일 작성</h2>
     <p class="hint">아래 칸을 누르면 바뀌는 자리를 넣을 수 있어요. 보낼 때 업체마다 실제 값으로 바뀝니다.</p>
@@ -122,6 +151,33 @@ td.x{width:44px}
   </section>
 </main>
 
+<main id="histView" hidden>
+  <section class="wide">
+    <h2>보낸 기록</h2>
+    <p class="hint">한 번에 보낸 묶음별로 모아 보여요. 묶음을 골라 폴더로 정리하면 Gmail에도 같은 이름의 라벨(<b>단체메일/폴더명</b>)이 붙어요.</p>
+    <div class="hgrid">
+      <aside>
+        <div id="folders"></div>
+        <div class="row" style="margin-top:10px">
+          <input id="newFolder" placeholder="새 폴더 이름" style="flex:1" maxlength="40">
+          <button id="addFolder">만들기</button>
+        </div>
+        <div class="msg" id="folderMsg"></div>
+      </aside>
+      <div>
+        <div class="row tool">
+          <label class="chk"><input type="checkbox" id="selAll"> 전체 선택</label>
+          <select id="moveTo" aria-label="옮길 폴더"></select>
+          <button id="moveBtn">선택한 묶음 옮기기</button>
+          <button id="checkReplies">회신 확인</button>
+        </div>
+        <div class="msg" id="histMsg"></div>
+        <div id="batches"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
@@ -146,7 +202,7 @@ $('subject').value = '[제휴 제안] {서비스명} 담당자님께';
 $('body').value = '안녕하세요, {서비스명} 담당자님.\n\n저희는 OO컴퍼니입니다. {업체명}의 서비스를 인상 깊게 보고 제휴를 제안드리고자 연락드렸습니다.\n\n(여기부터는 모든 업체에 같은 내용이 들어갑니다)\n자세한 소개 자료를 첨부드리며, 편하신 시간에 짧은 통화 가능할지 여쭙고 싶습니다.\n\n감사합니다.\n{보내는사람} 드림';
 
 let me = null, token = null, tokenExp = 0, tokenClient = null;
-const SCOPE = 'openid email profile https://www.googleapis.com/auth/gmail.send';
+const SCOPE = 'openid email profile https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.modify';
 const curSender = () => me ? {name: $('sname').value.trim() || me.name, email: me.email} : null;
 function renderWho(note) {
   const w = $('who');
@@ -164,14 +220,14 @@ function login() {
 }
 async function onToken(resp) {
   if (resp.error) return renderWho(resp.error === 'access_denied' ? 'Google 로그인을 취소했어요.' : '로그인에 실패했어요: ' + resp.error);
-  if (!google.accounts.oauth2.hasGrantedAllScopes(resp, 'https://www.googleapis.com/auth/gmail.send'))
-    return renderWho('Gmail 보내기 권한에 체크해 주셔야 보낼 수 있어요. 다시 로그인해 주세요.');
+  if (!google.accounts.oauth2.hasGrantedAllScopes(resp, 'https://www.googleapis.com/auth/gmail.send', 'https://www.googleapis.com/auth/gmail.modify'))
+    return renderWho('권한 화면에서 모든 항목(메일 보내기, 메일 읽기/정리)에 체크해 주셔야 해요. 다시 로그인해 주세요.');
   token = resp.access_token; tokenExp = Date.now() + (resp.expires_in - 60) * 1000;
   try {
     const info = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', {headers:{Authorization:'Bearer ' + token}})).json();
     me = {email: info.email, name: info.name || info.email.split('@')[0]};
     try { if (!$('sname').value) $('sname').value = localStorage.getItem('senderName') || me.name; } catch { $('sname').value = $('sname').value || me.name; }
-    renderWho();
+    renderWho(); loadHist(); syncFolders();
   } catch (e) { renderWho('계정 정보를 불러오지 못했어요: ' + e.message); }
 }
 function initGoogle() {
@@ -206,7 +262,8 @@ async function gmailSend(r) {
     body: JSON.stringify({raw: buildRaw(from, to, subject, fill($('body').value, r))})});
   if (res.status === 401) return {ok:false, relogin:true, error:'로그인이 만료됐어요.'};
   if (!res.ok) { let m = res.statusText; try { m = (await res.json()).error.message; } catch {} return {ok:false, error:'Gmail 오류: ' + m}; }
-  return {ok:true};
+  const j = await res.json().catch(() => ({}));
+  return {ok:true, id:j.id, threadId:j.threadId};
 }
 
 $('sname').addEventListener('input', () => { try { localStorage.setItem('senderName', $('sname').value); } catch {} status = {}; renderCards(); });
@@ -246,8 +303,8 @@ $('rows').addEventListener('click', e => {
   rows.splice(+d, 1); status = {}; renderRows();
 });
 $('add').onclick = () => { rows.push({company:'',service:'',email:'',contact:''}); renderRows(); };
-$('clear').onclick = () => { rows = []; status = {}; sent.clear(); renderRows(); };
-$('resetSent').onclick = () => { sent.clear(); status = {}; $('sendMsg').textContent = ''; renderCards(); };
+$('clear').onclick = () => { rows = []; status = {}; sent.clear(); curBatch = null; renderRows(); };
+$('resetSent').onclick = () => { sent.clear(); curBatch = null; status = {}; $('sendMsg').textContent = ''; renderCards(); };
 ['subject','body'].forEach(id => $(id).addEventListener('input', () => { status = {}; renderCards(); }));
 
 let lastFocus = $('body');
@@ -293,14 +350,18 @@ $('send').onclick = async () => {
   if (!list.length) { $('sendMsg').textContent = '모든 곳에 이미 보냈어요. 다시 보내려면 "보낸 기록 지우기"를 눌러 주세요.'; return; }
   if (!curSender()) { $('sendMsg').textContent = '먼저 Google로 로그인해 주세요.'; return; }
   $('send').disabled = true; status = {}; let ok = 0, fail = 0;
+  if (!curBatch) {
+    curBatch = {id: 'b' + Date.now(), date: Date.now(), subject: $('subject').value, folder: '', items: []};
+    hist.unshift(curBatch);
+  }
   list.forEach(([, i]) => status[i] = {c:'wait', t:'대기 중…'}); renderCards();
   for (const [n, [r, i]] of list.entries()) {
     status[i] = {c:'wait', t:'보내는 중…'}; renderCards();
     try {
-      if (!LIVE) { await wait(400); status[i] = {c:'ok', t:'✓ 발송 완료 (미리보기: 실제로 보내지 않음)'}; sent.add(r.email.trim().toLowerCase()); ok++; }
+      if (!LIVE) { await wait(400); status[i] = {c:'ok', t:'✓ 발송 완료 (미리보기: 실제로 보내지 않음)'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, email:r.email.trim(), id:'', threadId:''}); }
       else {
         const j = await gmailSend(r);
-        if (j.ok) { status[i] = {c:'ok', t:'✓ 발송 완료'}; sent.add(r.email.trim().toLowerCase()); ok++; }
+        if (j.ok) { status[i] = {c:'ok', t:'✓ 발송 완료'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, email:r.email.trim(), id:j.id, threadId:j.threadId}); saveHist(); }
         else { status[i] = {c:'err', t:'✗ 실패: ' + j.error}; fail++; if (j.relogin) { me = null; token = null; renderWho('로그인이 만료됐어요. 다시 로그인한 뒤 "전체 보내기"를 누르면 아직 안 보낸 곳만 보내요.'); break; } }
         await wait(1000); // Gmail 제한을 피하려고 1초씩 쉬어 갑니다
       }
@@ -311,10 +372,167 @@ $('send').onclick = async () => {
   }
   $('sendMsg').textContent = `완료: 성공 ${ok}곳, 실패 ${fail}곳` + (fail ? ' · 다시 누르면 실패한 곳만 보내요' : '');
   $('send').disabled = false;
+  if (!curBatch.items.length) hist = hist.filter(b => b !== curBatch), curBatch = null;
+  saveHist();
 };
+
+// ================= 보낸 기록 · 회신 · 폴더 =================
+let hist = [], curBatch = null, folders = [], curFolder = '*', open = new Set(), replies = {}, labelIds = {};
+const ROOT = '단체메일';
+const histKey = () => 'mailHist:' + (me ? me.email : '');
+function saveHist() { try { localStorage.setItem(histKey(), JSON.stringify(hist.slice(0, 300))); } catch {} renderHist(); }
+function loadHist() {
+  try { hist = JSON.parse(localStorage.getItem(histKey()) || '[]'); } catch { hist = []; }
+  if (!LIVE && !hist.length) hist = DEMO_HIST();
+  folders = [...new Set([...folders, ...hist.map(b => b.folder).filter(Boolean)])];
+  renderHist();
+}
+function DEMO_HIST() {
+  const d = Date.now();
+  replies = {t1: [{from:'홍길동 <contact@ganada.example>', date:'12월 8일 오전 11:02', text:'안녕하세요, 가나다페이 홍길동입니다.\n제안 감사합니다. 다음 주 화요일 오후 통화 가능합니다.'}], t2: [], t3: []};
+  return [
+    {id:'b1', date:d - 864e5, subject:'[제휴 제안] {서비스명} 담당자님께', folder:'제휴 제안', items:[
+      {company:'가나다주식회사', service:'가나다페이', email:'contact@ganada.example', threadId:'t1'},
+      {company:'라마바컴퍼니', service:'라마바톡', email:'hello@ramaba.example', threadId:'t2'},
+      {company:'사아자랩', service:'사아자노트', email:'biz@saaja.example', threadId:'t3'}]},
+    {id:'b2', date:d - 3 * 864e5, subject:'{서비스명} 신규 기능 안내', folder:'', items:[
+      {company:'차카타', service:'차카타맵', email:'team@chakata.example', threadId:'t4'}]},
+  ];
+}
+const fmtDate = t => new Date(t).toLocaleString('ko-KR', {month:'long', day:'numeric', hour:'2-digit', minute:'2-digit'});
+const repCount = b => b.items.reduce((n, it) => n + (replies[it.threadId]?.length || 0), 0);
+const repKnown = b => b.items.some(it => it.threadId in replies);
+
+function renderHist() {
+  const counts = {'*': hist.length, '': hist.filter(b => !b.folder).length};
+  hist.forEach(b => { if (b.folder) counts[b.folder] = (counts[b.folder] || 0) + 1; });
+  const fl = [['*', '전체'], ['', '폴더 없음'], ...folders.map(f => [f, f])];
+  $('folders').innerHTML = fl.map(([k, n]) => `<button class="fbtn ${k === curFolder ? 'on' : ''}" data-f="${esc(k)}"><span>${k && k !== '*' ? '📁 ' : ''}${esc(n)}</span><small>${counts[k] || 0}</small></button>`).join('');
+  $('moveTo').innerHTML = '<option value="">폴더 선택…</option>' + folders.map(f => `<option value="${esc(f)}">${esc(f)}(으)로</option>`).join('') + '<option value="__none">폴더에서 빼기</option>';
+  const list = hist.filter(b => curFolder === '*' || (b.folder || '') === curFolder);
+  if (!list.length) { $('batches').innerHTML = `<div class="empty">${hist.length ? '이 폴더에 들어 있는 묶음이 없어요.' : '아직 보낸 기록이 없어요. "메일 보내기"에서 보내면 여기에 쌓여요.'}</div>`; $('selAll').checked = false; return; }
+  $('batches').innerHTML = list.map(b => {
+    const rc = repCount(b), isOpen = open.has(b.id);
+    return `<div class="batch"><div class="bhead"><input type="checkbox" class="bsel" data-b="${esc(b.id)}" aria-label="선택">
+      <div class="bmain" data-toggle="${esc(b.id)}"><div class="bsub">${esc(b.subject)}${b.folder ? `<span class="tag">📁 ${esc(b.folder)}</span>` : ''}${rc ? `<span class="tag rep">회신 ${rc}</span>` : ''}</div>
+      <div class="bmeta">${esc(fmtDate(b.date))} · ${b.items.length}곳에 보냄${repKnown(b) ? ` · 회신 ${rc}건` : ''} · ${isOpen ? '접기 ▲' : '자세히 ▼'}</div></div></div>
+      ${isOpen ? `<div class="bbody">${b.items.map(it => {
+        const rs = replies[it.threadId];
+        const link = me && it.threadId && LIVE ? `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(me.email)}#all/${encodeURIComponent(it.threadId)}` : '';
+        return `<div class="rrow"><b>${esc(it.company || it.email)}</b>${it.service ? ' · ' + esc(it.service) : ''} <span class="bmeta">${esc(it.email)}</span>
+          ${rs === undefined ? '' : rs.length ? rs.map(r => `<div class="reply"><div class="bmeta">${esc(r.from)} · ${esc(r.date)}</div><pre>${esc(r.text)}</pre>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Gmail에서 열기</a>` : ''}</div>`).join('') : '<div class="bmeta">아직 회신 없음</div>'}</div>`;
+      }).join('')}</div>` : ''}</div>`;
+  }).join('');
+}
+$('folders').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; curFolder = b.dataset.f; renderHist(); };
+$('batches').onclick = e => {
+  const t = e.target.closest('[data-toggle]'); if (!t) return;
+  const id = t.dataset.toggle; open.has(id) ? open.delete(id) : open.add(id); renderHist();
+  if (open.has(id)) { const b = hist.find(x => x.id === id); if (b && !repKnown(b)) fetchReplies([b]); }
+};
+$('selAll').onchange = e => document.querySelectorAll('.bsel').forEach(c => c.checked = e.target.checked);
+const selected = () => [...document.querySelectorAll('.bsel:checked')].map(c => hist.find(b => b.id === c.dataset.b)).filter(Boolean);
+const hmsg = (t, err) => { $('histMsg').className = 'msg' + (err ? ' err' : ''); $('histMsg').textContent = t; };
+
+// ---- Gmail API 도우미
+async function gapi(path, opt = {}) {
+  if (!token || Date.now() > tokenExp) { me = null; token = null; renderWho('로그인이 만료됐어요. 다시 로그인해 주세요.'); throw new Error('로그인이 만료됐어요. 다시 로그인해 주세요.'); }
+  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/' + path, {...opt, headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'}});
+  if (!res.ok) { let m = res.statusText; try { m = (await res.json()).error.message; } catch {} throw new Error(m); }
+  return res.status === 204 ? {} : res.json();
+}
+async function syncFolders() {
+  if (!LIVE) return;
+  try {
+    const {labels = []} = await gapi('labels');
+    labels.forEach(l => { if (l.name.startsWith(ROOT + '/')) { const f = l.name.slice(ROOT.length + 1); labelIds[f] = l.id; if (!folders.includes(f)) folders.push(f); } });
+    folders.sort((a, b) => a.localeCompare(b, 'ko')); renderHist();
+  } catch {}
+}
+async function ensureLabel(f) {
+  if (labelIds[f]) return labelIds[f];
+  try { const l = await gapi('labels', {method:'POST', body: JSON.stringify({name: ROOT + '/' + f, labelListVisibility:'labelShow', messageListVisibility:'show'})}); return labelIds[f] = l.id; }
+  catch (e) { await syncFolders(); if (labelIds[f]) return labelIds[f]; throw e; }
+}
+$('addFolder').onclick = async () => {
+  const f = $('newFolder').value.trim().replace(/\//g, '-');
+  const m = $('folderMsg'); m.className = 'msg';
+  if (!f) return;
+  if (folders.includes(f)) { m.textContent = '이미 있는 폴더예요.'; return; }
+  try { if (LIVE) await ensureLabel(f); folders.push(f); folders.sort((a, b) => a.localeCompare(b, 'ko')); $('newFolder').value = ''; m.textContent = `"${f}" 폴더를 만들었어요.`; renderHist(); }
+  catch (e) { m.className = 'msg err'; m.textContent = '폴더를 만들지 못했어요: ' + e.message; }
+};
+$('newFolder').addEventListener('keydown', e => { if (e.key === 'Enter') $('addFolder').click(); });
+$('moveBtn').onclick = async () => {
+  const sel = selected(), to = $('moveTo').value;
+  if (!sel.length) return hmsg('옮길 묶음을 먼저 체크해 주세요.', true);
+  if (!to) return hmsg('옮길 폴더를 골라 주세요.', true);
+  const target = to === '__none' ? '' : to;
+  $('moveBtn').disabled = true; hmsg('옮기는 중…');
+  try {
+    for (const b of sel) {
+      if (LIVE) {
+        const ids = b.items.map(it => it.id).filter(Boolean);
+        const add = target ? [await ensureLabel(target)] : [];
+        const remove = b.folder && labelIds[b.folder] ? [labelIds[b.folder]] : [];
+        if (ids.length && (add.length || remove.length)) await gapi('messages/batchModify', {method:'POST', body: JSON.stringify({ids, addLabelIds: add, removeLabelIds: remove.filter(x => !add.includes(x))})});
+      }
+      b.folder = target;
+    }
+    saveHist(); hmsg(`${sel.length}개 묶음을 ${target ? `"${target}" 폴더로` : '폴더 밖으로'} 옮겼어요.`);
+  } catch (e) { saveHist(); hmsg('옮기다가 문제가 생겼어요: ' + e.message, true); }
+  $('moveBtn').disabled = false;
+};
+
+// ---- 회신 확인: 보낸 메일의 대화(스레드)에서 내가 아닌 사람이 보낸 메일을 찾아요
+const decode64 = d => { try { const bin = atob(d.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); } catch { return ''; } };
+function textOf(part) {
+  if (!part) return '';
+  if (part.mimeType === 'text/plain' && part.body?.data) return decode64(part.body.data);
+  for (const p of part.parts || []) { const t = textOf(p); if (t) return t; }
+  if (part.mimeType === 'text/html' && part.body?.data) return decode64(part.body.data).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+  return '';
+}
+const stripQuote = t => { const lines = t.split(/\r?\n/), out = []; for (const l of lines) { if (/^\s*>/.test(l) || /^(On |20\d\d.*(작성|wrote)|.*님이 작성:)/.test(l.trim())) break; out.push(l); } return out.join('\n').trim() || t.trim(); };
+async function fetchReplies(list) {
+  if (!LIVE) { renderHist(); return; }
+  const items = list.flatMap(b => b.items).filter(it => it.threadId);
+  hmsg(`회신 확인 중… (0/${items.length})`);
+  let n = 0, total = 0;
+  try {
+    for (const it of items) {
+      const th = await gapi(`threads/${encodeURIComponent(it.threadId)}?format=full`);
+      replies[it.threadId] = (th.messages || []).filter(m => {
+        const from = (m.payload.headers.find(h => h.name.toLowerCase() === 'from')?.value || '').toLowerCase();
+        return !from.includes(me.email.toLowerCase());
+      }).map(m => {
+        const h = k => m.payload.headers.find(x => x.name.toLowerCase() === k)?.value || '';
+        return {from: h('from'), date: fmtDate(+m.internalDate), text: stripQuote(textOf(m.payload)) || m.snippet};
+      });
+      total += replies[it.threadId].length;
+      hmsg(`회신 확인 중… (${++n}/${items.length})`); renderHist();
+    }
+    hmsg(`확인 완료: 회신 ${total}건`);
+  } catch (e) { hmsg('회신을 확인하지 못했어요: ' + e.message, true); }
+}
+$('checkReplies').onclick = () => {
+  const sel = selected(), list = sel.length ? sel : hist.filter(b => curFolder === '*' || (b.folder || '') === curFolder);
+  if (!list.length) return hmsg('확인할 묶음이 없어요.', true);
+  list.forEach(b => open.add(b.id)); fetchReplies(list);
+};
+
+// ---- 탭
+function showTab(h) {
+  $('sendView').hidden = h; $('histView').hidden = !h;
+  $('tabSend').classList.toggle('on', !h); $('tabHist').classList.toggle('on', h);
+  if (h) renderHist();
+}
+$('tabSend').onclick = () => showTab(false);
+$('tabHist').onclick = () => showTab(true);
 
 renderRows();
 initGoogle();
+if (!LIVE) loadHist();
 }
 </script>
 </body>
