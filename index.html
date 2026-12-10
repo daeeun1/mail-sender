@@ -284,7 +284,7 @@ function buildMime(from, to, subject, text, cc = [], atts = []) {
   const parts = atts.map(a => [
     `--${bd}`,
     `Content-Type: ${a.type || 'application/octet-stream'}; name="${encWord(a.name).replace(/\r\n /g, ' ')}"`,
-    `Content-Disposition: attachment; filename*=UTF-8''${encodeURIComponent(a.name)}`,
+    `Content-Disposition: attachment; filename*=UTF-8''${encodeURIComponent(a.name).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())}`,
     'Content-Transfer-Encoding: base64', '', wrap76(a.b64)].join('\r\n'));
   return [...head, `Content-Type: multipart/mixed; boundary="${bd}"`, '', `--${bd}`, ...textPart, ...parts, `--${bd}--`, ''].join('\r\n');
 }
