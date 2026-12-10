@@ -545,24 +545,42 @@ function textOf(part) {
 const stripQuote = t => { const lines = t.split(/\r?\n/), out = []; for (const l of lines) { if (/^\s*>/.test(l) || /^(On |20\d\d.*(작성|wrote)|.*님이 작성:)/.test(l.trim())) break; out.push(l); } return out.join('\n').trim() || t.trim(); };
 async function fetchReplies(list) {
   if (!LIVE) { renderHist(); return; }
-  const items = list.flatMap(b => b.items).filter(it => it.threadId);
+  const items = list.flatMap(b => b.items.filter(it => it.threadId).map(it => [it, b]));
   hmsg(`회신 확인 중… (0/${items.length})`);
   let n = 0, total = 0;
+  const hdr = (m, k) => m.payload?.headers?.find(x => x.name.toLowerCase() === k)?.value || '';
+  const toReply = m => ({id: m.id, from: hdr(m, 'from'), date: fmtDate(+m.internalDate), text: stripQuote(textOf(m.payload)) || m.snippet || ''});
   try {
-    for (const it of items) {
+    for (const [it, b] of items) {
+      const mine = me.email.toLowerCase(), them = it.email.toLowerCase(), self = mine === them;
+      const found = new Map();
+      // 1) 같은 대화(스레드) 안의 답장
       const th = await gapi(`threads/${encodeURIComponent(it.threadId)}?format=full`);
-      replies[it.threadId] = (th.messages || []).filter(m => {
-        const from = (m.payload.headers.find(h => h.name.toLowerCase() === 'from')?.value || '').toLowerCase();
-        return !from.includes(me.email.toLowerCase());
-      }).map(m => {
-        const h = k => m.payload.headers.find(x => x.name.toLowerCase() === k)?.value || '';
-        return {from: h('from'), date: fmtDate(+m.internalDate), text: stripQuote(textOf(m.payload)) || m.snippet};
-      });
-      total += replies[it.threadId].length;
+      for (const m of th.messages || []) {
+        if (m.id === it.id) continue;                       // 내가 보낸 원래 메일은 빼고
+        const from = hdr(m, 'from').toLowerCase();
+        if (!self && from.includes(mine)) continue;          // 내가 쓴 추가 메일도 빼요 (나에게 보낸 시험은 예외)
+        if ((m.labelIds || []).includes('DRAFT')) continue;
+        found.set(m.id, toReply(m));
+      }
+      // 2) 상대가 새 메일로 답한 경우: 보낸 뒤 그 주소에서 온 메일
+      if (!self) {
+        const q = `from:${them} after:${Math.floor(b.date / 1000)}`;
+        const r = await gapi(`messages?maxResults=5&q=${encodeURIComponent(q)}`);
+        for (const x of r.messages || []) {
+          if (found.has(x.id)) continue;
+          found.set(x.id, toReply(await gapi(`messages/${encodeURIComponent(x.id)}?format=full`)));
+        }
+      }
+      replies[it.threadId] = [...found.values()];
+      total += found.size;
       hmsg(`회신 확인 중… (${++n}/${items.length})`); renderHist();
     }
     hmsg(`확인 완료: 회신 ${total}건`);
-  } catch (e) { hmsg('회신을 확인하지 못했어요: ' + e.message, true); }
+  } catch (e) {
+    const scope = /insufficient|scope|permission/i.test(e.message);
+    hmsg(scope ? '회신을 읽을 권한이 없어요. 로그아웃 후 다시 로그인해서 권한 항목을 모두 체크해 주세요.' : '회신을 확인하지 못했어요: ' + e.message, true);
+  }
 }
 $('checkReplies').onclick = () => {
   const sel = selected(), list = sel.length ? sel : hist.filter(b => curFolder === '*' || (b.folder || '') === curFolder);
