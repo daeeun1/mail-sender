@@ -140,6 +140,11 @@ td.x{width:44px}
       <label style="display:inline;font-weight:700;color:var(--acc);cursor:pointer"><input type="file" id="attFile" multiple hidden> 파일 선택</label>
     </div>
     <div id="attList" class="attlist"></div>
+    <div id="sigBox" hidden>
+      <label class="chk" style="margin-top:16px"><input type="checkbox" id="useSig" checked> <b>Gmail 서명 붙이기</b></label>
+      <p class="hint" style="margin:4px 0 6px">Gmail 설정에 저장된 서명이 내용 아래에 그대로 붙어요. 서명을 바꾸려면 Gmail 설정에서 고친 뒤 다시 로그인하세요.</p>
+      <iframe id="sigPrev" sandbox title="서명 미리보기" style="width:100%;height:140px;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe>
+    </div>
   </section>
 
   <section>
@@ -250,11 +255,11 @@ async function onToken(resp) {
     const info = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', {headers:{Authorization:'Bearer ' + token}})).json();
     me = {email: info.email, name: info.name || info.email.split('@')[0]};
     try { if (!$('sname').value) $('sname').value = localStorage.getItem('senderName') || me.name; } catch { $('sname').value = $('sname').value || me.name; }
-    renderWho(); loadHist(); syncFolders().then(loadRemote);
+    renderWho(); loadHist(); loadSignature(); syncFolders().then(loadRemote);
   } catch (e) { renderWho('계정 정보를 불러오지 못했어요: ' + e.message); }
 }
 function initGoogle() {
-  if (!LIVE) { $('mode').textContent = '미리보기 화면: 실제로는 발송되지 않습니다 (로그인도 예시입니다)'; me = {email:'daeeun@gmail.com', name:'김대은'}; $('sname').value = '김대은'; return renderWho(); }
+  if (!LIVE) { $('mode').textContent = '미리보기 화면: 실제로는 발송되지 않습니다 (로그인도 예시입니다)'; me = {email:'daeeun@gmail.com', name:'김대은'}; $('sname').value = '김대은'; renderWho(); return loadSignature(); }
   $('mode').textContent = '실제 발송 모드: 로그인한 Gmail로 보냅니다';
   try { $('sname').value = localStorage.getItem('senderName') || ''; } catch {}
   renderWho();
@@ -276,9 +281,19 @@ $('ccAll').addEventListener('input', () => { try { localStorage.setItem('ccAll',
 const b64 = str => { const bytes = new TextEncoder().encode(str); let bin = ''; bytes.forEach(x => bin += String.fromCharCode(x)); return btoa(bin); };
 const encWord = str => { const ch = Array.from(str), out = []; for (let i = 0; i < ch.length; i += 12) out.push('=?UTF-8?B?' + b64(ch.slice(i, i + 12).join('')) + '?='); return out.join('\r\n ') || '""'; };
 const wrap76 = s => s.replace(/.{76}/g, '$&\r\n');
-function buildMime(from, to, subject, text, cc = [], atts = []) {
+const htmlToText = h => { const d = new DOMParser().parseFromString(h, 'text/html'); d.querySelectorAll('br').forEach(b => b.replaceWith('\n')); d.querySelectorAll('div,p,tr').forEach(b => b.append('\n')); return (d.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim(); };
+function buildMime(from, to, subject, text, cc = [], atts = [], sig = '') {
   const head = [`From: ${encWord(from.name)} <${from.email}>`, `To: ${to}`, ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []), `Subject: ${encWord(subject)}`, 'MIME-Version: 1.0'];
-  const textPart = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(b64(text.replace(/\r?\n/g, '\r\n')))];
+  const plain = sig ? text + '\n\n-- \n' + htmlToText(sig) : text;
+  const plainPart = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(b64(plain.replace(/\r?\n/g, '\r\n')))];
+  let textPart = plainPart;
+  if (sig) {
+    // 서명은 HTML(이미지·링크)이라, 일반 글 + HTML 두 가지 버전을 같이 넣어요
+    const html = `<div dir="ltr">${esc(text).replace(/\r?\n/g, '<br>')}<br><br><div class="gmail_signature">${sig}</div></div>`;
+    const ab = '=_alt_' + Math.random().toString(36).slice(2);
+    textPart = [`Content-Type: multipart/alternative; boundary="${ab}"`, '', `--${ab}`, ...plainPart,
+      `--${ab}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(b64(html)), `--${ab}--`, ''];
+  }
   if (!atts.length) return [...head, ...textPart].join('\r\n');
   const bd = '=_mail_' + Math.random().toString(36).slice(2);
   const parts = atts.map(a => [
@@ -289,6 +304,28 @@ function buildMime(from, to, subject, text, cc = [], atts = []) {
   return [...head, `Content-Type: multipart/mixed; boundary="${bd}"`, '', `--${bd}`, ...textPart, ...parts, `--${bd}--`, ''].join('\r\n');
 }
 const buildRaw = (...a) => btoa(buildMime(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+// ---- Gmail 서명: 로그인한 주소의 서명을 Gmail 설정에서 불러와요
+let signature = '';
+const sigOn = () => !!signature && $('useSig').checked;
+async function loadSignature() {
+  signature = ''; $('sigBox').hidden = true;
+  if (!LIVE) { signature = '<div><b>김대은</b> | OO컴퍼니 사업개발팀<br>010-0000-0000 · <a href="https://example.com">example.com</a></div>'; }
+  else {
+    try {
+      const r = await gapi('settings/sendAs');
+      const sa = (r.sendAs || []).find(x => x.sendAsEmail.toLowerCase() === me.email.toLowerCase()) || (r.sendAs || []).find(x => x.isDefault);
+      signature = (sa && sa.signature || '').trim();
+    } catch { signature = ''; }
+  }
+  if (signature) {
+    $('sigBox').hidden = false;
+    $('sigPrev').srcdoc = `<meta charset="utf-8"><body style="margin:10px;font:14px Arial,sans-serif;color:#222">${signature}</body>`;
+    try { $('useSig').checked = localStorage.getItem('useSig') !== '0'; } catch {}
+  }
+  renderCards();
+}
+$('useSig').onchange = () => { try { localStorage.setItem('useSig', $('useSig').checked ? '1' : '0'); } catch {} renderCards(); };
 
 // ---- 보낼 첨부파일 (모든 업체에 같이)
 let attachments = [];
@@ -318,7 +355,7 @@ async function gmailSend(r) {
   if (!token || Date.now() > tokenExp) return {ok:false, relogin:true, error:'로그인이 만료됐어요.'};
   const from = curSender(), to = r.email.trim();
   const subject = fill($('subject').value, r).replace(/[\r\n]+/g, ' ').trim();
-  const mime = buildMime(from, to, subject, fill($('body').value, r), ccOf(r), attachments);
+  const mime = buildMime(from, to, subject, fill($('body').value, r), ccOf(r), attachments, sigOn() ? signature : '');
   const raw = btoa(mime).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   let res;
   if (raw.length < 4.5e6) {
@@ -363,7 +400,7 @@ function renderCards() {
       : s ? `<div class="st ${s.c}">${esc(s.t)}</div>` : sent.has(r.email.trim().toLowerCase()) ? '<div class="st ok">✓ 이미 보냄 (다시 보내지 않아요)</div>' : '';
     return `<div class="card"><div class="to">보내는 사람: ${esc(curSender() ? curSender().name + ' <' + curSender().email + '>' : '선택 안 됨')}</div><div class="to">받는 사람: ${esc(r.email)}${r.company ? ' · ' + esc(r.company) : ''}</div>${ccOf(r).length ? `<div class="to">참조: ${esc(ccOf(r).join(', '))}</div>` : ''}
       <div class="sub">${esc(fill(subj, r))}</div>
-      <pre><span class="first">${esc(lines[0])}</span>\n${esc(lines.slice(1).join('\n'))}</pre>${attachments.length ? `<div class="to" style="margin-top:8px">📎 ${esc(attachments.map(a => a.name).join(', '))}</div>` : ''}${st}</div>`;
+      <pre><span class="first">${esc(lines[0])}</span>\n${esc(lines.slice(1).join('\n'))}</pre>${sigOn() ? `<div class="to" style="margin-top:8px">✍ Gmail 서명 포함</div>` : ''}${attachments.length ? `<div class="to" style="margin-top:8px">📎 ${esc(attachments.map(a => a.name).join(', '))}</div>` : ''}${st}</div>`;
   }).join('');
 }
 
