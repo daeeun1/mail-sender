@@ -60,6 +60,10 @@ button.glogin{background:var(--acc);border-color:var(--acc);color:#fff;font-weig
 .rwho{font-weight:700;flex:none;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rsnip{flex:1;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rsubj{color:var(--ink);font-weight:600}
+.attlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.achip{display:inline-flex;align-items:center;gap:6px;padding:4px 4px 4px 12px;border:1px solid var(--line);border-radius:99px;background:var(--bg);font-size:14px;max-width:100%}
+.achip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.achip button{min-height:28px;padding:0 8px;border-radius:99px;border:0;background:transparent}
 .rdate{flex:none;font-size:12px;color:var(--mut)}
 .atts{display:flex;gap:6px;flex-wrap:nowrap;overflow:hidden;flex:0 1 auto;max-width:50%}.atts .att{flex:0 1 auto;min-width:0}
 .att{min-height:28px;padding:2px 10px;font-size:13px;border-radius:99px;border:1px solid var(--acc);color:var(--acc);background:var(--panel);max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -131,6 +135,11 @@ td.x{width:44px}
       <button class="chip" data-t="{담당자}">+ 담당자</button>
       <button class="chip" data-t="{보내는사람}">+ 보내는사람</button>
     </div>
+    <label>첨부파일 (모든 업체에 같이 보내져요, 선택)</label>
+    <div class="drop" id="attDrop" style="margin:0">파일을 여기로 끌어 놓거나
+      <label style="display:inline;font-weight:700;color:var(--acc);cursor:pointer"><input type="file" id="attFile" multiple hidden> 파일 선택</label>
+    </div>
+    <div id="attList" class="attlist"></div>
   </section>
 
   <section>
@@ -266,21 +275,53 @@ $('ccAll').addEventListener('input', () => { try { localStorage.setItem('ccAll',
 // ---- Gmail 로 보낼 메일(MIME) 만들기: 한글이 깨지지 않게 UTF-8 + base64 ----
 const b64 = str => { const bytes = new TextEncoder().encode(str); let bin = ''; bytes.forEach(x => bin += String.fromCharCode(x)); return btoa(bin); };
 const encWord = str => { const ch = Array.from(str), out = []; for (let i = 0; i < ch.length; i += 12) out.push('=?UTF-8?B?' + b64(ch.slice(i, i + 12).join('')) + '?='); return out.join('\r\n ') || '""'; };
-function buildRaw(from, to, subject, text, cc = []) {
-  const body = b64(text.replace(/\r?\n/g, '\r\n')).replace(/.{76}/g, '$&\r\n');
-  const msg = [
-    `From: ${encWord(from.name)} <${from.email}>`, `To: ${to}`, ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []), `Subject: ${encWord(subject)}`,
-    'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', body,
-  ].join('\r\n');
-  return btoa(msg).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const wrap76 = s => s.replace(/.{76}/g, '$&\r\n');
+function buildMime(from, to, subject, text, cc = [], atts = []) {
+  const head = [`From: ${encWord(from.name)} <${from.email}>`, `To: ${to}`, ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []), `Subject: ${encWord(subject)}`, 'MIME-Version: 1.0'];
+  const textPart = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(b64(text.replace(/\r?\n/g, '\r\n')))];
+  if (!atts.length) return [...head, ...textPart].join('\r\n');
+  const bd = '=_mail_' + Math.random().toString(36).slice(2);
+  const parts = atts.map(a => [
+    `--${bd}`,
+    `Content-Type: ${a.type || 'application/octet-stream'}; name="${encWord(a.name).replace(/\r\n /g, ' ')}"`,
+    `Content-Disposition: attachment; filename*=UTF-8''${encodeURIComponent(a.name)}`,
+    'Content-Transfer-Encoding: base64', '', wrap76(a.b64)].join('\r\n'));
+  return [...head, `Content-Type: multipart/mixed; boundary="${bd}"`, '', `--${bd}`, ...textPart, ...parts, `--${bd}--`, ''].join('\r\n');
 }
+const buildRaw = (...a) => btoa(buildMime(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+// ---- 보낼 첨부파일 (모든 업체에 같이)
+let attachments = [];
+const MAX_ATT = 24 * 1024 * 1024;  // Gmail 첨부 한도 25MB (인코딩 여유 포함)
+const attTotal = () => attachments.reduce((n, a) => n + a.size, 0);
+const bufToB64 = buf => { const u = new Uint8Array(buf); let bin = ''; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(bin); };
+function renderAtts() {
+  const over = attTotal() > MAX_ATT;
+  $('attList').innerHTML = attachments.map((a, i) => `<span class="achip">📎 <span>${esc(a.name)}</span> <small class="bmeta">${fmtSize(a.size)}</small><button data-adel="${i}" aria-label="${esc(a.name)} 빼기">✕</button></span>`).join('')
+    + (attachments.length ? `<span class="bmeta${over ? '' : ''}" style="${over ? 'color:var(--err);font-weight:700' : ''}">합계 ${fmtSize(attTotal())}${over ? ' · 25MB를 넘어서 보낼 수 없어요' : ''}</span>` : '');
+  renderCards();
+}
+async function addAtts(files) {
+  for (const f of files) {
+    if (attachments.some(a => a.name === f.name && a.size === f.size)) continue;
+    attachments.push({name: f.name, type: f.type, size: f.size, b64: bufToB64(await f.arrayBuffer())});
+  }
+  renderAtts();
+}
+$('attFile').onchange = e => { addAtts([...e.target.files]); e.target.value = ''; };
+$('attList').onclick = e => { const d = e.target.closest('[data-adel]'); if (d) { attachments.splice(+d.dataset.adel, 1); renderAtts(); } };
+const attDrop = $('attDrop');
+attDrop.addEventListener('dragover', e => { e.preventDefault(); attDrop.classList.add('on'); });
+attDrop.addEventListener('dragleave', () => attDrop.classList.remove('on'));
+attDrop.addEventListener('drop', e => { e.preventDefault(); attDrop.classList.remove('on'); addAtts([...e.dataTransfer.files]); });
 async function gmailSend(r) {
   if (!token || Date.now() > tokenExp) return {ok:false, relogin:true, error:'로그인이 만료됐어요.'};
   const from = curSender(), to = r.email.trim();
   const subject = fill($('subject').value, r).replace(/[\r\n]+/g, ' ').trim();
-  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-    method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'},
-    body: JSON.stringify({raw: buildRaw(from, to, subject, fill($('body').value, r), ccOf(r))})});
+  // 첨부가 커도 되도록 업로드 방식으로 보내요 (최대 35MB)
+  const res = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', {
+    method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'message/rfc822'},
+    body: buildMime(from, to, subject, fill($('body').value, r), ccOf(r), attachments)});
   if (res.status === 401) return {ok:false, relogin:true, error:'로그인이 만료됐어요.'};
   if (!res.ok) { let m = res.statusText; try { m = (await res.json()).error.message; } catch {} return {ok:false, error:'Gmail 오류: ' + m}; }
   const j = await res.json().catch(() => ({}));
@@ -312,7 +353,7 @@ function renderCards() {
       : s ? `<div class="st ${s.c}">${esc(s.t)}</div>` : sent.has(r.email.trim().toLowerCase()) ? '<div class="st ok">✓ 이미 보냄 (다시 보내지 않아요)</div>' : '';
     return `<div class="card"><div class="to">보내는 사람: ${esc(curSender() ? curSender().name + ' <' + curSender().email + '>' : '선택 안 됨')}</div><div class="to">받는 사람: ${esc(r.email)}${r.company ? ' · ' + esc(r.company) : ''}</div>${ccOf(r).length ? `<div class="to">참조: ${esc(ccOf(r).join(', '))}</div>` : ''}
       <div class="sub">${esc(fill(subj, r))}</div>
-      <pre><span class="first">${esc(lines[0])}</span>\n${esc(lines.slice(1).join('\n'))}</pre>${st}</div>`;
+      <pre><span class="first">${esc(lines[0])}</span>\n${esc(lines.slice(1).join('\n'))}</pre>${attachments.length ? `<div class="to" style="margin-top:8px">📎 ${esc(attachments.map(a => a.name).join(', '))}</div>` : ''}${st}</div>`;
   }).join('');
 }
 
@@ -371,9 +412,10 @@ $('send').onclick = async () => {
   const list = rows.map((r, i) => [r, i]).filter(([r]) => EMAIL.test(r.email.trim()) && !ccBad(r).length && !sent.has(r.email.trim().toLowerCase()));
   if (!list.length) { $('sendMsg').textContent = '모든 곳에 이미 보냈어요. 다시 보내려면 "보낸 기록 지우기"를 눌러 주세요.'; return; }
   if (!curSender()) { $('sendMsg').textContent = '먼저 Google로 로그인해 주세요.'; return; }
+  if (attTotal() > MAX_ATT) { $('sendMsg').textContent = '첨부파일 합계가 25MB를 넘어요. 파일을 줄여 주세요.'; return; }
   $('send').disabled = true; status = {}; let ok = 0, fail = 0;
   if (!curBatch) {
-    curBatch = {id: 'b' + Date.now(), date: Date.now(), subject: $('subject').value, folder: '', items: []};
+    curBatch = {id: 'b' + Date.now(), date: Date.now(), subject: $('subject').value, folder: '', atts: attachments.map(a => a.name), items: []};
     hist.unshift(curBatch);
   }
   list.forEach(([, i]) => status[i] = {c:'wait', t:'대기 중…'}); renderCards();
@@ -443,7 +485,7 @@ function renderHist() {
     const rc = repCount(b), isOpen = open.has(b.id);
     return `<div class="batch"><div class="bhead"><input type="checkbox" class="bsel" data-b="${esc(b.id)}" aria-label="선택">
       <div class="bmain" data-toggle="${esc(b.id)}"><div class="bsub">${esc(batchTitle(b))}${b.folder ? `<span class="tag">📁 ${esc(b.folder)}</span>` : ''}${rc ? `<span class="tag rep">회신 ${rc}</span>` : ''}${attCount(b) ? `<span class="tag">📎 첨부 ${attCount(b)}</span>` : ''}</div>
-      <div class="bmeta">${esc(fmtDate(b.date))} · ${b.items.length}곳에 보냄${repKnown(b) ? ` · 회신 ${rc}건` : ''} · ${isOpen ? '접기 ▲' : '자세히 ▼'}</div></div></div>
+      <div class="bmeta">${esc(fmtDate(b.date))} · ${b.items.length}곳에 보냄${(b.atts || []).length ? ` · 📎 보낸 첨부 ${esc(b.atts.join(', '))}` : ''}${repKnown(b) ? ` · 회신 ${rc}건` : ''} · ${isOpen ? '접기 ▲' : '자세히 ▼'}</div></div></div>
       ${isOpen ? `<div class="bbody">${b.items.map(it => {
         const rs = replies[it.threadId];
         const link = me && it.threadId && LIVE ? `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(me.email)}#all/${encodeURIComponent(it.threadId)}` : '';
@@ -555,7 +597,7 @@ async function recLabel() {
 }
 async function saveRecord(b) {
   const lid = await recLabel();
-  const data = {v:1, id:b.id, date:b.date, subject:b.subject, folder:b.folder || '', items:b.items.map(({company, service, email, cc, subject, id, threadId}) => ({company, service, email, cc, subject, id, threadId}))};
+  const data = {v:1, id:b.id, date:b.date, subject:b.subject, folder:b.folder || '', atts:b.atts || [], items:b.items.map(({company, service, email, cc, subject, id, threadId}) => ({company, service, email, cc, subject, id, threadId}))};
   const raw = buildRaw({name:'단체 메일 발송기', email: me.email}, me.email, '[단체메일 기록] ' + fill(b.subject, {}).trim(), JSON.stringify(data));
   const old = b.recId;
   const m = await gapi('messages', {method:'POST', body: JSON.stringify({raw, labelIds:[lid]})});
