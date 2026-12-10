@@ -318,10 +318,20 @@ async function gmailSend(r) {
   if (!token || Date.now() > tokenExp) return {ok:false, relogin:true, error:'로그인이 만료됐어요.'};
   const from = curSender(), to = r.email.trim();
   const subject = fill($('subject').value, r).replace(/[\r\n]+/g, ' ').trim();
-  // 첨부가 커도 되도록 업로드 방식으로 보내요 (최대 35MB)
-  const res = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', {
-    method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'message/rfc822'},
-    body: buildMime(from, to, subject, fill($('body').value, r), ccOf(r), attachments)});
+  const mime = buildMime(from, to, subject, fill($('body').value, r), ccOf(r), attachments);
+  const raw = btoa(mime).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  let res;
+  if (raw.length < 4.5e6) {
+    // 일반 방식 (대부분 여기로 보내져요)
+    res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'}, body: JSON.stringify({raw})});
+  } else {
+    // 첨부가 큰 경우: 업로드 방식 (최대 35MB)
+    const bd = 'upload_' + Math.random().toString(36).slice(2);
+    const payload = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{}\r\n--${bd}\r\nContent-Type: message/rfc822\r\n\r\n${mime}\r\n--${bd}--`;
+    res = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart', {
+      method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':`multipart/related; boundary=${bd}`}, body: payload});
+  }
   if (res.status === 401) return {ok:false, relogin:true, error:'로그인이 만료됐어요.'};
   if (!res.ok) { let m = res.statusText; try { m = (await res.json()).error.message; } catch {} return {ok:false, error:'Gmail 오류: ' + m}; }
   const j = await res.json().catch(() => ({}));
