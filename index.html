@@ -59,6 +59,7 @@ button.glogin{background:var(--acc);border-color:var(--acc);color:#fff;font-weig
 .rline:hover{background:var(--bg)}
 .rwho{font-weight:700;flex:none;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rsnip{flex:1;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsubj{color:var(--ink);font-weight:600}
 .rdate{flex:none;font-size:12px;color:var(--mut)}
 .atts{display:flex;gap:6px;flex-wrap:nowrap;overflow:hidden;flex:0 1 auto;max-width:50%}.atts .att{flex:0 1 auto;min-width:0}
 .att{min-height:28px;padding:2px 10px;font-size:13px;border-radius:99px;border:1px solid var(--acc);color:var(--acc);background:var(--panel);max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -379,10 +380,10 @@ $('send').onclick = async () => {
   for (const [n, [r, i]] of list.entries()) {
     status[i] = {c:'wait', t:'보내는 중…'}; renderCards();
     try {
-      if (!LIVE) { await wait(400); status[i] = {c:'ok', t:'✓ 발송 완료 (미리보기: 실제로 보내지 않음)'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, email:r.email.trim(), id:'', threadId:''}); }
+      if (!LIVE) { await wait(400); status[i] = {c:'ok', t:'✓ 발송 완료 (미리보기: 실제로 보내지 않음)'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, email:r.email.trim(), subject: fill($('subject').value, r).replace(/[\r\n]+/g, ' ').trim(), id:'', threadId:''}); }
       else {
         const j = await gmailSend(r);
-        if (j.ok) { status[i] = {c:'ok', t:'✓ 발송 완료'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, email:r.email.trim(), cc:ccOf(r).join(', '), id:j.id, threadId:j.threadId}); saveHist(); }
+        if (j.ok) { status[i] = {c:'ok', t:'✓ 발송 완료'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, email:r.email.trim(), cc:ccOf(r).join(', '), subject: fill($('subject').value, r).replace(/[\r\n]+/g, ' ').trim(), id:j.id, threadId:j.threadId}); saveHist(); }
         else { status[i] = {c:'err', t:'✗ 실패: ' + j.error}; fail++; if (j.relogin) { me = null; token = null; renderWho('로그인이 만료됐어요. 다시 로그인한 뒤 "전체 보내기"를 누르면 아직 안 보낸 곳만 보내요.'); break; } }
         await wait(1000); // Gmail 제한을 피하려고 1초씩 쉬어 갑니다
       }
@@ -412,7 +413,7 @@ function loadHist() {
 }
 function DEMO_HIST() {
   const d = Date.now();
-  replies = {t1: [{from:'홍길동 <contact@ganada.example>', date:'12월 8일 오전 11:02', id:'d1', text:'안녕하세요, 가나다페이 홍길동입니다.\n제안 감사합니다. 회사 소개서와 견적서를 첨부드립니다.\n다음 주 화요일 오후 통화 가능합니다.', atts:[{name:'가나다페이_회사소개서.pdf', size:2400000, msgId:'d1'}, {name:'견적서_2026.xlsx', size:38000, msgId:'d1'}]}], t2: [], t3: []};
+  replies = {t1: [{from:'홍길동 <contact@ganada.example>', subject:'Re: [제휴 제안] 가나다페이 담당자님께', date:'12월 8일 오전 11:02', id:'d1', text:'안녕하세요, 가나다페이 홍길동입니다.\n제안 감사합니다. 회사 소개서와 견적서를 첨부드립니다.\n다음 주 화요일 오후 통화 가능합니다.', atts:[{name:'가나다페이_회사소개서.pdf', size:2400000, msgId:'d1'}, {name:'견적서_2026.xlsx', size:38000, msgId:'d1'}]}], t2: [], t3: []};
   return [
     {id:'b1', date:d - 864e5, subject:'[제휴 제안] {서비스명} 담당자님께', folder:'제휴 제안', items:[
       {company:'가나다주식회사', service:'가나다페이', email:'contact@ganada.example', threadId:'t1'},
@@ -426,6 +427,8 @@ const fmtDate = t => new Date(t).toLocaleString('ko-KR', {month:'long', day:'num
 const repCount = b => b.items.reduce((n, it) => n + (replies[it.threadId]?.length || 0), 0);
 const attCount = b => b.items.reduce((n, it) => n + (replies[it.threadId] || []).reduce((k, r) => k + (r.atts?.length || 0), 0), 0);
 const fmtSize = n => n > 1e6 ? (n / 1e6).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1e3)) + 'KB';
+const realSubj = (b, it) => it.subject || fill(b.subject, it).trim();
+const batchTitle = b => b.items.length ? realSubj(b, b.items[0]) + (b.items.length > 1 ? ` 외 ${b.items.length - 1}곳` : '') : fill(b.subject, {});
 const repKnown = b => b.items.some(it => it.threadId in replies);
 
 function renderHist() {
@@ -439,19 +442,19 @@ function renderHist() {
   $('batches').innerHTML = list.map(b => {
     const rc = repCount(b), isOpen = open.has(b.id);
     return `<div class="batch"><div class="bhead"><input type="checkbox" class="bsel" data-b="${esc(b.id)}" aria-label="선택">
-      <div class="bmain" data-toggle="${esc(b.id)}"><div class="bsub">${esc(b.subject)}${b.folder ? `<span class="tag">📁 ${esc(b.folder)}</span>` : ''}${rc ? `<span class="tag rep">회신 ${rc}</span>` : ''}${attCount(b) ? `<span class="tag">📎 첨부 ${attCount(b)}</span>` : ''}</div>
+      <div class="bmain" data-toggle="${esc(b.id)}"><div class="bsub">${esc(batchTitle(b))}${b.folder ? `<span class="tag">📁 ${esc(b.folder)}</span>` : ''}${rc ? `<span class="tag rep">회신 ${rc}</span>` : ''}${attCount(b) ? `<span class="tag">📎 첨부 ${attCount(b)}</span>` : ''}</div>
       <div class="bmeta">${esc(fmtDate(b.date))} · ${b.items.length}곳에 보냄${repKnown(b) ? ` · 회신 ${rc}건` : ''} · ${isOpen ? '접기 ▲' : '자세히 ▼'}</div></div></div>
       ${isOpen ? `<div class="bbody">${b.items.map(it => {
         const rs = replies[it.threadId];
         const link = me && it.threadId && LIVE ? `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(me.email)}#all/${encodeURIComponent(it.threadId)}` : '';
-        return `<div class="rrow"><b>${esc(it.company || it.email)}</b>${it.service ? ' · ' + esc(it.service) : ''} <span class="bmeta">${esc(it.email)}${it.cc ? ' · 참조 ' + esc(it.cc) : ''}</span>
+        return `<div class="rrow"><div class="bmeta">✉ ${esc(realSubj(b, it))}</div><b>${esc(it.company || it.email)}</b>${it.service ? ' · ' + esc(it.service) : ''} <span class="bmeta">${esc(it.email)}${it.cc ? ' · 참조 ' + esc(it.cc) : ''}</span>
           ${rs === undefined ? '' : rs.length ? rs.map(r => {
             const who = (r.from.match(/^\s*"?([^"<]+?)"?\s*</) || [, r.from])[1];
             const atts = (r.atts || []).map((a, k) => `<button class="att" data-att="${esc(r.id)}|${k}" data-tid="${esc(it.threadId)}" title="${esc(a.name)} 내려받기">📎 ${esc(a.name)}</button>`).join('');
             return `<div class="reply"><div class="rline" role="button" tabindex="0" data-rep="${esc(r.id)}">
-              <span class="rwho">${esc(who)}</span><span class="rsnip">${esc(r.text.replace(/\s+/g, ' ').slice(0, 120))}</span>
+              <span class="rwho">${esc(who)}</span><span class="rsnip">${r.subject ? `<b class="rsubj">${esc(r.subject)}</b> · ` : ''}${esc(r.text.replace(/\s+/g, ' ').slice(0, 120))}</span>
               ${atts ? `<span class="atts">${atts}</span>` : ''}<span class="rdate">${esc(r.date)}</span></div>
-              ${openRep.has(r.id) ? `<div class="rfull"><div class="bmeta">${esc(r.from)}</div><pre>${esc(r.text)}</pre>${(r.atts || []).length ? `<div class="bmeta" style="margin-bottom:6px">첨부파일 ${r.atts.length}개 · ${r.atts.map(a => esc(a.name) + ' (' + fmtSize(a.size) + ')').join(', ')}</div>` : ''}${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Gmail에서 열기</a>` : ''}</div>` : ''}</div>`;
+              ${openRep.has(r.id) ? `<div class="rfull"><div class="bmeta">${esc(r.from)}</div>${r.subject ? `<div class="bsub" style="margin:4px 0">${esc(r.subject)}</div>` : ''}<pre>${esc(r.text)}</pre>${(r.atts || []).length ? `<div class="bmeta" style="margin-bottom:6px">첨부파일 ${r.atts.length}개 · ${r.atts.map(a => esc(a.name) + ' (' + fmtSize(a.size) + ')').join(', ')}</div>` : ''}${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Gmail에서 열기</a>` : ''}</div>` : ''}</div>`;
           }).join('') : '<div class="bmeta">아직 회신 없음</div>'}</div>`;
       }).join('')}</div>` : ''}</div>`;
   }).join('');
@@ -552,7 +555,7 @@ async function recLabel() {
 }
 async function saveRecord(b) {
   const lid = await recLabel();
-  const data = {v:1, id:b.id, date:b.date, subject:b.subject, folder:b.folder || '', items:b.items.map(({company, service, email, cc, id, threadId}) => ({company, service, email, cc, id, threadId}))};
+  const data = {v:1, id:b.id, date:b.date, subject:b.subject, folder:b.folder || '', items:b.items.map(({company, service, email, cc, subject, id, threadId}) => ({company, service, email, cc, subject, id, threadId}))};
   const raw = buildRaw({name:'단체 메일 발송기', email: me.email}, me.email, '[단체메일 기록] ' + fill(b.subject, {}).trim(), JSON.stringify(data));
   const old = b.recId;
   const m = await gapi('messages', {method:'POST', body: JSON.stringify({raw, labelIds:[lid]})});
@@ -601,7 +604,7 @@ async function fetchReplies(list) {
   let n = 0, total = 0;
   const hdr = (m, k) => m.payload?.headers?.find(x => x.name.toLowerCase() === k)?.value || '';
   const attsOf = (part, msgId, out = []) => { if (!part) return out; if (part.filename && part.body?.attachmentId) out.push({name: part.filename, size: part.body.size || 0, mime: part.mimeType, attId: part.body.attachmentId, msgId}); (part.parts || []).forEach(p => attsOf(p, msgId, out)); return out; };
-  const toReply = m => ({id: m.id, from: hdr(m, 'from'), date: fmtDate(+m.internalDate), text: stripQuote(textOf(m.payload)) || m.snippet || '', atts: attsOf(m.payload, m.id)});
+  const toReply = m => ({id: m.id, subject: hdr(m, 'subject'), from: hdr(m, 'from'), date: fmtDate(+m.internalDate), text: stripQuote(textOf(m.payload)) || m.snippet || '', atts: attsOf(m.payload, m.id)});
   try {
     for (const [it, b] of items) {
       const mine = me.email.toLowerCase(), them = it.email.toLowerCase(), self = mine === them;
