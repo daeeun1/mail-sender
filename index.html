@@ -54,9 +54,19 @@ button.glogin{background:var(--acc);border-color:var(--acc);color:#fff;font-weig
 .tag.rep{background:var(--acc);color:#fff}
 .bbody{border-top:1px solid var(--line);padding:8px 12px 12px}
 .rrow{padding:8px 0;border-top:1px dashed var(--line);font-size:14px}.rrow:first-child{border-top:0}
-.reply{margin:6px 0 0 12px;padding:8px 10px;border-left:3px solid var(--acc);background:var(--panel);border-radius:4px}
-.reply pre{margin:4px 0 0;white-space:pre-wrap;font:14px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;max-height:240px;overflow:auto}
-.reply a{color:var(--acc)}
+.reply{margin:6px 0 0 12px;border-left:3px solid var(--acc);background:var(--panel);border-radius:4px}
+.rline{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 10px;border:0;border-radius:0;background:transparent;text-align:left;font-size:14px}
+.rline:hover{background:var(--bg)}
+.rwho{font-weight:700;flex:none;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsnip{flex:1;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rdate{flex:none;font-size:12px;color:var(--mut)}
+.atts{display:flex;gap:6px;flex-wrap:nowrap;overflow:hidden;flex:0 1 auto;max-width:50%}.atts .att{flex:0 1 auto;min-width:0}
+.att{min-height:28px;padding:2px 10px;font-size:13px;border-radius:99px;border:1px solid var(--acc);color:var(--acc);background:var(--panel);max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att:hover{background:var(--acc);color:#fff}
+.rfull{padding:4px 12px 10px}
+@media(max-width:600px){.rline{flex-wrap:wrap}.rsnip{flex-basis:100%;order:3}.atts{max-width:100%;order:4;flex-wrap:wrap}}
+.reply pre{margin:0 0 8px;white-space:pre-wrap;font:14px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;max-height:240px;overflow:auto}
+.rfull a{color:var(--acc)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 button.chip{min-height:34px;font-size:13px;padding:4px 10px}
@@ -107,6 +117,9 @@ td.x{width:44px}
     <div id="who" class="sform" style="margin-top:0"></div>
     <label for="sname">받는 사람에게 보이는 이름</label>
     <input id="sname" placeholder="예: 김대은 / OO컴퍼니 김대은">
+    <label for="ccAll">참조 (모든 메일에 함께 넣기, 선택)</label>
+    <input id="ccAll" placeholder="예: boss@company.com, team@company.com">
+    <p class="hint" style="margin:6px 0 0">업체마다 다른 참조는 아래 "받는 곳"의 참조 칸에 적으세요.</p>
     <label for="subject">제목</label>
     <input id="subject">
     <label for="body">내용</label>
@@ -121,14 +134,14 @@ td.x{width:44px}
 
   <section>
     <h2>2. 받는 곳</h2>
-    <p class="hint">직접 입력하거나 엑셀(.xlsx)·CSV 파일을 올리세요. 파일 첫 줄은 <b>업체명, 서비스명, 이메일, 담당자</b> 열 이름이면 됩니다. <a href="받는곳_예시.xlsx" download style="color:var(--acc);font-weight:700">엑셀 예시 받기</a></p>
+    <p class="hint">직접 입력하거나 엑셀(.xlsx)·CSV 파일을 올리세요. 파일 첫 줄은 <b>업체명, 서비스명, 이메일, 참조, 담당자</b> 열 이름이면 됩니다 (참조·담당자는 없어도 돼요). <a href="받는곳_예시.xlsx" download style="color:var(--acc);font-weight:700">엑셀 예시 받기</a></p>
     <div class="drop" id="drop">파일을 여기로 끌어 놓거나
       <label style="display:inline;font-weight:700;color:var(--acc);cursor:pointer"><input type="file" id="file" accept=".xlsx,.xls,.csv" hidden> 파일 선택</label>
     </div>
     <div class="msg" id="fileMsg"></div>
     <table class="rt">
-      <colgroup><col style="width:27%"><col style="width:27%"><col style="width:32%"><col style="width:14%"><col style="width:52px"></colgroup>
-      <thead><tr><th>업체명</th><th>서비스명</th><th>이메일</th><th>담당자</th><th></th></tr></thead>
+      <colgroup><col style="width:20%"><col style="width:20%"><col style="width:25%"><col style="width:23%"><col style="width:12%"><col style="width:52px"></colgroup>
+      <thead><tr><th>업체명</th><th>서비스명</th><th>이메일</th><th>참조 (선택)</th><th>담당자</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <div class="row" style="margin-top:10px">
@@ -187,13 +200,13 @@ const CFG = window.MAILER_CONFIG || {};
 const LIVE = !!CFG.googleClientId;  // config.js 에 클라이언트 ID가 있으면 실제 발송
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const KEYS = ['company','service','email','contact'];
+const KEYS = ['company','service','email','cc','contact'];
 const ALIAS = {company:['업체','업체명','회사','회사명','company'],service:['서비스','서비스명','service'],
-  email:['이메일','메일','받는사람','주소','email','e-mail','mail'],contact:['담당자','담당자명','이름','name','contact']};
+  email:['이메일','메일','받는사람','주소','email','e-mail','mail'],contact:['담당자','담당자명','이름','name','contact'],cc:['참조','참조메일','참조이메일','cc']};
 
 let rows = [
   {company:'가나다주식회사',service:'가나다페이',email:'contact@ganada.example',contact:'홍길동'},
-  {company:'라마바컴퍼니',service:'라마바톡',email:'hello@ramaba.example',contact:''},
+  {company:'라마바컴퍼니',service:'라마바톡',email:'hello@ramaba.example',cc:'ceo@ramaba.example',contact:''},
   {company:'사아자랩',service:'사아자노트',email:'biz@saaja.example',contact:'김민지'},
 ];
 let status = {};
@@ -242,13 +255,20 @@ function initGoogle() {
   document.head.appendChild(sc);
 }
 
+// ---- 참조(CC): 공통 참조 + 업체별 참조, 쉼표/세미콜론/띄어쓰기로 여러 명
+const splitMails = t => String(t || '').split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+const ccOf = r => [...new Set([...splitMails($('ccAll').value), ...splitMails(r.cc)].map(x => x.toLowerCase()))].filter(x => x !== r.email.trim().toLowerCase());
+const ccBad = r => ccOf(r).filter(x => !EMAIL.test(x));
+try { $('ccAll').value = localStorage.getItem('ccAll') || ''; } catch {}
+$('ccAll').addEventListener('input', () => { try { localStorage.setItem('ccAll', $('ccAll').value); } catch {} status = {}; renderCards(); });
+
 // ---- Gmail 로 보낼 메일(MIME) 만들기: 한글이 깨지지 않게 UTF-8 + base64 ----
 const b64 = str => { const bytes = new TextEncoder().encode(str); let bin = ''; bytes.forEach(x => bin += String.fromCharCode(x)); return btoa(bin); };
 const encWord = str => { const ch = Array.from(str), out = []; for (let i = 0; i < ch.length; i += 12) out.push('=?UTF-8?B?' + b64(ch.slice(i, i + 12).join('')) + '?='); return out.join('\r\n ') || '""'; };
-function buildRaw(from, to, subject, text) {
+function buildRaw(from, to, subject, text, cc = []) {
   const body = b64(text.replace(/\r?\n/g, '\r\n')).replace(/.{76}/g, '$&\r\n');
   const msg = [
-    `From: ${encWord(from.name)} <${from.email}>`, `To: ${to}`, `Subject: ${encWord(subject)}`,
+    `From: ${encWord(from.name)} <${from.email}>`, `To: ${to}`, ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []), `Subject: ${encWord(subject)}`,
     'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', body,
   ].join('\r\n');
   return btoa(msg).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -259,7 +279,7 @@ async function gmailSend(r) {
   const subject = fill($('subject').value, r).replace(/[\r\n]+/g, ' ').trim();
   const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'},
-    body: JSON.stringify({raw: buildRaw(from, to, subject, fill($('body').value, r))})});
+    body: JSON.stringify({raw: buildRaw(from, to, subject, fill($('body').value, r), ccOf(r))})});
   if (res.status === 401) return {ok:false, relogin:true, error:'로그인이 만료됐어요.'};
   if (!res.ok) { let m = res.statusText; try { m = (await res.json()).error.message; } catch {} return {ok:false, error:'Gmail 오류: ' + m}; }
   const j = await res.json().catch(() => ({}));
@@ -271,7 +291,7 @@ $('sname').addEventListener('input', () => { try { localStorage.setItem('senderN
 const fill = (t, r) => t.replaceAll('{보내는사람}', curSender()?.name || '').replaceAll('{서비스명}', r.service || '').replaceAll('{업체명}', r.company || '').replaceAll('{담당자}', r.contact || '');
 
 function renderRows() {
-  $('rows').innerHTML = rows.map((r, i) => `<tr>${KEYS.map(k => `<td><input data-i="${i}" data-k="${k}" value="${esc(r[k])}" placeholder="${{company:'업체명',service:'서비스명',email:'이메일',contact:'담당자(선택)'}[k]}" ${k==='email'?'type="email"':''}></td>`).join('')}<td class="x"><button data-del="${i}" aria-label="삭제">✕</button></td></tr>`).join('');
+  $('rows').innerHTML = rows.map((r, i) => `<tr>${KEYS.map(k => `<td><input data-i="${i}" data-k="${k}" value="${esc(r[k])}" placeholder="${{company:'업체명',service:'서비스명',email:'이메일',cc:'여러 명은 쉼표로',contact:'담당자(선택)'}[k]}" ${k==='email'?'type="email"':''}></td>`).join('')}<td class="x"><button data-del="${i}" aria-label="삭제">✕</button></td></tr>`).join('');
   renderCards();
 }
 
@@ -284,11 +304,12 @@ function renderCards() {
   $('cards').innerHTML = rows.map((r, i) => {
     if (!r.email.trim()) return '';
     const text = fill(body, r), lines = text.split('\n');
-    const bad = !EMAIL.test(r.email.trim());
+    const bad = !EMAIL.test(r.email.trim()), badCc = ccBad(r);
     const s = status[i];
     const st = bad ? '<div class="st err">이메일 주소 형식을 확인해 주세요</div>'
+      : badCc.length ? `<div class="st err">참조 주소 형식을 확인해 주세요: ${esc(badCc.join(', '))}</div>`
       : s ? `<div class="st ${s.c}">${esc(s.t)}</div>` : sent.has(r.email.trim().toLowerCase()) ? '<div class="st ok">✓ 이미 보냄 (다시 보내지 않아요)</div>' : '';
-    return `<div class="card"><div class="to">보내는 사람: ${esc(curSender() ? curSender().name + ' <' + curSender().email + '>' : '선택 안 됨')}</div><div class="to">받는 사람: ${esc(r.email)}${r.company ? ' · ' + esc(r.company) : ''}</div>
+    return `<div class="card"><div class="to">보내는 사람: ${esc(curSender() ? curSender().name + ' <' + curSender().email + '>' : '선택 안 됨')}</div><div class="to">받는 사람: ${esc(r.email)}${r.company ? ' · ' + esc(r.company) : ''}</div>${ccOf(r).length ? `<div class="to">참조: ${esc(ccOf(r).join(', '))}</div>` : ''}
       <div class="sub">${esc(fill(subj, r))}</div>
       <pre><span class="first">${esc(lines[0])}</span>\n${esc(lines.slice(1).join('\n'))}</pre>${st}</div>`;
   }).join('');
@@ -302,7 +323,7 @@ $('rows').addEventListener('click', e => {
   const d = e.target.dataset.del; if (d === undefined) return;
   rows.splice(+d, 1); status = {}; renderRows();
 });
-$('add').onclick = () => { rows.push({company:'',service:'',email:'',contact:''}); renderRows(); };
+$('add').onclick = () => { rows.push({company:'',service:'',email:'',cc:'',contact:''}); renderRows(); };
 $('clear').onclick = () => { rows = []; status = {}; sent.clear(); curBatch = null; renderRows(); };
 $('resetSent').onclick = () => { sent.clear(); curBatch = null; status = {}; $('sendMsg').textContent = ''; renderCards(); };
 ['subject','body'].forEach(id => $(id).addEventListener('input', () => { status = {}; renderCards(); }));
@@ -332,7 +353,7 @@ async function readFile(f) {
     const data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:''});
     const head = (data[0] || []).map(matchKey);
     if (!head.includes('email')) throw new Error("첫 줄에 '이메일' 열 이름이 필요해요. (예: 업체명, 서비스명, 이메일, 담당자)");
-    const got = data.slice(1).map(r => { const o = {company:'',service:'',email:'',contact:''}; head.forEach((k, i) => { if (k) o[k] = String(r[i] ?? '').trim(); }); return o; }).filter(o => o.email);
+    const got = data.slice(1).map(r => { const o = {company:'',service:'',email:'',cc:'',contact:''}; head.forEach((k, i) => { if (k) o[k] = String(r[i] ?? '').trim(); }); return o; }).filter(o => o.email);
     rows = rows.filter(r => r.email.trim() || r.company.trim()).concat(got); status = {};
     renderRows();
     $('fileMsg').textContent = `${f.name} 에서 ${got.length}곳을 불러왔어요.`;
@@ -346,7 +367,7 @@ drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 $('send').onclick = async () => {
-  const list = rows.map((r, i) => [r, i]).filter(([r]) => EMAIL.test(r.email.trim()) && !sent.has(r.email.trim().toLowerCase()));
+  const list = rows.map((r, i) => [r, i]).filter(([r]) => EMAIL.test(r.email.trim()) && !ccBad(r).length && !sent.has(r.email.trim().toLowerCase()));
   if (!list.length) { $('sendMsg').textContent = '모든 곳에 이미 보냈어요. 다시 보내려면 "보낸 기록 지우기"를 눌러 주세요.'; return; }
   if (!curSender()) { $('sendMsg').textContent = '먼저 Google로 로그인해 주세요.'; return; }
   $('send').disabled = true; status = {}; let ok = 0, fail = 0;
@@ -361,7 +382,7 @@ $('send').onclick = async () => {
       if (!LIVE) { await wait(400); status[i] = {c:'ok', t:'✓ 발송 완료 (미리보기: 실제로 보내지 않음)'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, email:r.email.trim(), id:'', threadId:''}); }
       else {
         const j = await gmailSend(r);
-        if (j.ok) { status[i] = {c:'ok', t:'✓ 발송 완료'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, email:r.email.trim(), id:j.id, threadId:j.threadId}); saveHist(); }
+        if (j.ok) { status[i] = {c:'ok', t:'✓ 발송 완료'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, email:r.email.trim(), cc:ccOf(r).join(', '), id:j.id, threadId:j.threadId}); saveHist(); }
         else { status[i] = {c:'err', t:'✗ 실패: ' + j.error}; fail++; if (j.relogin) { me = null; token = null; renderWho('로그인이 만료됐어요. 다시 로그인한 뒤 "전체 보내기"를 누르면 아직 안 보낸 곳만 보내요.'); break; } }
         await wait(1000); // Gmail 제한을 피하려고 1초씩 쉬어 갑니다
       }
@@ -378,6 +399,7 @@ $('send').onclick = async () => {
 };
 
 // ================= 보낸 기록 · 회신 · 폴더 =================
+let openRep = new Set();
 let hist = [], curBatch = null, folders = [], curFolder = '*', open = new Set(), replies = {}, labelIds = {};
 const ROOT = '단체메일';
 const histKey = () => 'mailHist:' + (me ? me.email : '');
@@ -390,7 +412,7 @@ function loadHist() {
 }
 function DEMO_HIST() {
   const d = Date.now();
-  replies = {t1: [{from:'홍길동 <contact@ganada.example>', date:'12월 8일 오전 11:02', text:'안녕하세요, 가나다페이 홍길동입니다.\n제안 감사합니다. 다음 주 화요일 오후 통화 가능합니다.'}], t2: [], t3: []};
+  replies = {t1: [{from:'홍길동 <contact@ganada.example>', date:'12월 8일 오전 11:02', id:'d1', text:'안녕하세요, 가나다페이 홍길동입니다.\n제안 감사합니다. 회사 소개서와 견적서를 첨부드립니다.\n다음 주 화요일 오후 통화 가능합니다.', atts:[{name:'가나다페이_회사소개서.pdf', size:2400000, msgId:'d1'}, {name:'견적서_2026.xlsx', size:38000, msgId:'d1'}]}], t2: [], t3: []};
   return [
     {id:'b1', date:d - 864e5, subject:'[제휴 제안] {서비스명} 담당자님께', folder:'제휴 제안', items:[
       {company:'가나다주식회사', service:'가나다페이', email:'contact@ganada.example', threadId:'t1'},
@@ -402,6 +424,8 @@ function DEMO_HIST() {
 }
 const fmtDate = t => new Date(t).toLocaleString('ko-KR', {month:'long', day:'numeric', hour:'2-digit', minute:'2-digit'});
 const repCount = b => b.items.reduce((n, it) => n + (replies[it.threadId]?.length || 0), 0);
+const attCount = b => b.items.reduce((n, it) => n + (replies[it.threadId] || []).reduce((k, r) => k + (r.atts?.length || 0), 0), 0);
+const fmtSize = n => n > 1e6 ? (n / 1e6).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1e3)) + 'KB';
 const repKnown = b => b.items.some(it => it.threadId in replies);
 
 function renderHist() {
@@ -415,22 +439,49 @@ function renderHist() {
   $('batches').innerHTML = list.map(b => {
     const rc = repCount(b), isOpen = open.has(b.id);
     return `<div class="batch"><div class="bhead"><input type="checkbox" class="bsel" data-b="${esc(b.id)}" aria-label="선택">
-      <div class="bmain" data-toggle="${esc(b.id)}"><div class="bsub">${esc(b.subject)}${b.folder ? `<span class="tag">📁 ${esc(b.folder)}</span>` : ''}${rc ? `<span class="tag rep">회신 ${rc}</span>` : ''}</div>
+      <div class="bmain" data-toggle="${esc(b.id)}"><div class="bsub">${esc(b.subject)}${b.folder ? `<span class="tag">📁 ${esc(b.folder)}</span>` : ''}${rc ? `<span class="tag rep">회신 ${rc}</span>` : ''}${attCount(b) ? `<span class="tag">📎 첨부 ${attCount(b)}</span>` : ''}</div>
       <div class="bmeta">${esc(fmtDate(b.date))} · ${b.items.length}곳에 보냄${repKnown(b) ? ` · 회신 ${rc}건` : ''} · ${isOpen ? '접기 ▲' : '자세히 ▼'}</div></div></div>
       ${isOpen ? `<div class="bbody">${b.items.map(it => {
         const rs = replies[it.threadId];
         const link = me && it.threadId && LIVE ? `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(me.email)}#all/${encodeURIComponent(it.threadId)}` : '';
-        return `<div class="rrow"><b>${esc(it.company || it.email)}</b>${it.service ? ' · ' + esc(it.service) : ''} <span class="bmeta">${esc(it.email)}</span>
-          ${rs === undefined ? '' : rs.length ? rs.map(r => `<div class="reply"><div class="bmeta">${esc(r.from)} · ${esc(r.date)}</div><pre>${esc(r.text)}</pre>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Gmail에서 열기</a>` : ''}</div>`).join('') : '<div class="bmeta">아직 회신 없음</div>'}</div>`;
+        return `<div class="rrow"><b>${esc(it.company || it.email)}</b>${it.service ? ' · ' + esc(it.service) : ''} <span class="bmeta">${esc(it.email)}${it.cc ? ' · 참조 ' + esc(it.cc) : ''}</span>
+          ${rs === undefined ? '' : rs.length ? rs.map(r => {
+            const who = (r.from.match(/^\s*"?([^"<]+?)"?\s*</) || [, r.from])[1];
+            const atts = (r.atts || []).map((a, k) => `<button class="att" data-att="${esc(r.id)}|${k}" data-tid="${esc(it.threadId)}" title="${esc(a.name)} 내려받기">📎 ${esc(a.name)}</button>`).join('');
+            return `<div class="reply"><div class="rline" role="button" tabindex="0" data-rep="${esc(r.id)}">
+              <span class="rwho">${esc(who)}</span><span class="rsnip">${esc(r.text.replace(/\s+/g, ' ').slice(0, 120))}</span>
+              ${atts ? `<span class="atts">${atts}</span>` : ''}<span class="rdate">${esc(r.date)}</span></div>
+              ${openRep.has(r.id) ? `<div class="rfull"><div class="bmeta">${esc(r.from)}</div><pre>${esc(r.text)}</pre>${(r.atts || []).length ? `<div class="bmeta" style="margin-bottom:6px">첨부파일 ${r.atts.length}개 · ${r.atts.map(a => esc(a.name) + ' (' + fmtSize(a.size) + ')').join(', ')}</div>` : ''}${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Gmail에서 열기</a>` : ''}</div>` : ''}</div>`;
+          }).join('') : '<div class="bmeta">아직 회신 없음</div>'}</div>`;
       }).join('')}</div>` : ''}</div>`;
   }).join('');
 }
 $('folders').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; curFolder = b.dataset.f; renderHist(); };
 $('batches').onclick = e => {
+  const at = e.target.closest('[data-att]');
+  if (at) { e.stopPropagation(); return downloadAtt(at); }
+  const rl = e.target.closest('[data-rep]');
+  if (rl) { const id = rl.dataset.rep; openRep.has(id) ? openRep.delete(id) : openRep.add(id); return renderHist(); }
   const t = e.target.closest('[data-toggle]'); if (!t) return;
   const id = t.dataset.toggle; open.has(id) ? open.delete(id) : open.add(id); renderHist();
   if (open.has(id)) { const b = hist.find(x => x.id === id); if (b && !repKnown(b)) fetchReplies([b]); }
 };
+$('batches').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-rep]')) { e.preventDefault(); e.target.click(); } });
+async function downloadAtt(btn) {
+  const [rid, k] = btn.dataset.att.split('|');
+  const r = (replies[btn.dataset.tid] || []).find(x => x.id === rid), a = r?.atts?.[+k];
+  if (!a) return;
+  if (!LIVE) return hmsg(`미리보기에서는 내려받을 수 없어요 (${a.name})`);
+  const old = btn.textContent; btn.textContent = '받는 중…'; btn.disabled = true;
+  try {
+    const d = await gapi(`messages/${encodeURIComponent(a.msgId)}/attachments/${encodeURIComponent(a.attId)}`);
+    const bin = atob(d.data.replace(/-/g, '+').replace(/_/g, '/'));
+    const url = URL.createObjectURL(new Blob([Uint8Array.from(bin, c => c.charCodeAt(0))], {type: a.mime || 'application/octet-stream'}));
+    const link = document.createElement('a'); link.href = url; link.download = a.name; document.body.appendChild(link); link.click(); setTimeout(() => link.remove(), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (e) { hmsg('첨부파일을 받지 못했어요: ' + e.message, true); }
+  btn.textContent = old; btn.disabled = false;
+}
 $('selAll').onchange = e => document.querySelectorAll('.bsel').forEach(c => c.checked = e.target.checked);
 const selected = () => [...document.querySelectorAll('.bsel:checked')].map(c => hist.find(b => b.id === c.dataset.b)).filter(Boolean);
 const hmsg = (t, err) => { $('histMsg').className = 'msg' + (err ? ' err' : ''); $('histMsg').textContent = t; };
@@ -501,7 +552,7 @@ async function recLabel() {
 }
 async function saveRecord(b) {
   const lid = await recLabel();
-  const data = {v:1, id:b.id, date:b.date, subject:b.subject, folder:b.folder || '', items:b.items.map(({company, service, email, id, threadId}) => ({company, service, email, id, threadId}))};
+  const data = {v:1, id:b.id, date:b.date, subject:b.subject, folder:b.folder || '', items:b.items.map(({company, service, email, cc, id, threadId}) => ({company, service, email, cc, id, threadId}))};
   const raw = buildRaw({name:'단체 메일 발송기', email: me.email}, me.email, '[단체메일 기록] ' + fill(b.subject, {}).trim(), JSON.stringify(data));
   const old = b.recId;
   const m = await gapi('messages', {method:'POST', body: JSON.stringify({raw, labelIds:[lid]})});
@@ -549,7 +600,8 @@ async function fetchReplies(list) {
   hmsg(`회신 확인 중… (0/${items.length})`);
   let n = 0, total = 0;
   const hdr = (m, k) => m.payload?.headers?.find(x => x.name.toLowerCase() === k)?.value || '';
-  const toReply = m => ({id: m.id, from: hdr(m, 'from'), date: fmtDate(+m.internalDate), text: stripQuote(textOf(m.payload)) || m.snippet || ''});
+  const attsOf = (part, msgId, out = []) => { if (!part) return out; if (part.filename && part.body?.attachmentId) out.push({name: part.filename, size: part.body.size || 0, mime: part.mimeType, attId: part.body.attachmentId, msgId}); (part.parts || []).forEach(p => attsOf(p, msgId, out)); return out; };
+  const toReply = m => ({id: m.id, from: hdr(m, 'from'), date: fmtDate(+m.internalDate), text: stripQuote(textOf(m.payload)) || m.snippet || '', atts: attsOf(m.payload, m.id)});
   try {
     for (const [it, b] of items) {
       const mine = me.email.toLowerCase(), them = it.email.toLowerCase(), self = mine === them;
