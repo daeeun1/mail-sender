@@ -691,6 +691,9 @@ function textOf(part) {
   return '';
 }
 const stripQuote = t => { const lines = t.split(/\r?\n/), out = []; for (const l of lines) { if (/^\s*>/.test(l) || /^(On |20\d\d.*(작성|wrote)|.*님이 작성:)/.test(l.trim())) break; out.push(l); } return out.join('\n').trim() || t.trim(); };
+// 제목 앞의 Re:, RE:, Fwd:, 회신:, 답장: 등을 떼고 비교해요
+const RE_PREFIX = /^\s*(re|회신|답장|ㄴre)\s*(\[\d+\])?\s*[:：]/i;
+const normSubj = t => String(t || '').replace(/^\s*((re|fw|fwd|aw|회신|답장|전달)\s*(\[\d+\])?\s*[:：]\s*)+/i, '').replace(/\s+/g, ' ').trim().toLowerCase();
 async function fetchReplies(list) {
   if (!LIVE) { renderHist(); return; }
   const items = list.flatMap(b => b.items.filter(it => it.threadId).map(it => [it, b]));
@@ -703,6 +706,8 @@ async function fetchReplies(list) {
     for (const [it, b] of items) {
       const mine = me.email.toLowerCase(), them = it.email.toLowerCase(), self = mine === them;
       const found = new Map();
+      const orig = normSubj(realSubj(b, it));
+      const isReplyTo = m => { const sj = hdr(m, 'subject'); return RE_PREFIX.test(sj) && normSubj(sj) === orig; };
       // 1) 같은 대화(스레드) 안의 답장
       const th = await gapi(`threads/${encodeURIComponent(it.threadId)}?format=full`);
       for (const m of th.messages || []) {
@@ -710,15 +715,17 @@ async function fetchReplies(list) {
         const from = hdr(m, 'from').toLowerCase();
         if (!self && from.includes(mine)) continue;          // 내가 쓴 추가 메일도 빼요 (나에게 보낸 시험은 예외)
         if ((m.labelIds || []).includes('DRAFT')) continue;
+        if (normSubj(hdr(m, 'subject')) !== orig) continue;  // 같은 대화로 묶였어도 제목이 다르면 회신 아님
         found.set(m.id, toReply(m));
       }
-      // 2) 상대가 새 메일로 답한 경우: 보낸 뒤 그 주소에서 온 메일
+      // 2) 대화가 끊긴 채로 온 답장: 그 주소에서 온 "Re: (보낸 제목)" 메일만 인정해요
       if (!self) {
         const q = `from:${them} after:${Math.floor(b.date / 1000)}`;
-        const r = await gapi(`messages?maxResults=5&q=${encodeURIComponent(q)}`);
+        const r = await gapi(`messages?maxResults=10&q=${encodeURIComponent(q)}`);
         for (const x of r.messages || []) {
           if (found.has(x.id)) continue;
-          found.set(x.id, toReply(await gapi(`messages/${encodeURIComponent(x.id)}?format=full`)));
+          const m = await gapi(`messages/${encodeURIComponent(x.id)}?format=full`);
+          if (isReplyTo(m)) found.set(x.id, toReply(m));
         }
       }
       replies[it.threadId] = [...found.values()];
