@@ -426,8 +426,13 @@ async function gmailSend(r) {
     // 첨부가 큰 경우: 업로드 방식 (최대 35MB)
     const bd = 'upload_' + Math.random().toString(36).slice(2);
     const payload = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{}\r\n--${bd}\r\nContent-Type: message/rfc822\r\n\r\n${mime}\r\n--${bd}--`;
-    res = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart', {
-      method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':`multipart/related; boundary=${bd}`}, body: payload});
+    try {
+      res = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart', {
+        method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':`multipart/related; boundary=${bd}`}, body: payload});
+    } catch {
+      // Gmail 큰 파일 주소는 오류일 때 이유를 알려 주지 않아서, 흔한 원인을 안내해요
+      return {ok:false, error:'큰 첨부를 보내지 못했어요. 인터넷 연결을 확인하거나 로그아웃 후 다시 로그인해서 다시 눌러 주세요.'};
+    }
   }
   if (res.status === 401) return {ok:false, relogin:true, error:'로그인이 만료됐어요.'};
   if (!res.ok) { let m = res.statusText; try { m = (await res.json()).error.message; } catch {} return {ok:false, error:'Gmail 오류: ' + m}; }
