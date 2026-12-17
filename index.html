@@ -517,12 +517,13 @@ function DEMO_HIST() {
   ];
 }
 const fmtDate = t => new Date(t).toLocaleString('ko-KR', {month:'long', day:'numeric', hour:'2-digit', minute:'2-digit'});
-const repCount = b => b.items.reduce((n, it) => n + (replies[it.threadId]?.length || 0), 0);
-const attCount = b => b.items.reduce((n, it) => n + (replies[it.threadId] || []).reduce((k, r) => k + (r.atts?.length || 0), 0), 0);
+const repCount = b => b.items.reduce((n, it) => n + (replies[rk(it)]?.length || 0), 0);
+const attCount = b => b.items.reduce((n, it) => n + (replies[rk(it)] || []).reduce((k, r) => k + (r.atts?.length || 0), 0), 0);
 const fmtSize = n => n > 1e6 ? (n / 1e6).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1e3)) + 'KB';
 const realSubj = (b, it) => it.subject || fill(b.subject, it).trim();
 const batchTitle = b => b.items.length ? realSubj(b, b.items[0]) + (b.items.length > 1 ? ` 외 ${b.items.length - 1}곳` : '') : fill(b.subject, {});
-const repKnown = b => b.items.some(it => it.threadId in replies);
+const rk = it => it.id || it.threadId;  // 회신은 보낸 메일 한 통마다 따로 모아요
+const repKnown = b => b.items.some(it => rk(it) in replies);
 
 function renderHist() {
   const counts = {'*': hist.length, '': hist.filter(b => !b.folder).length};
@@ -538,12 +539,12 @@ function renderHist() {
       <div class="bmain" data-toggle="${esc(b.id)}"><div class="bsub">${esc(batchTitle(b))}${b.folder ? `<span class="tag">📁 ${esc(b.folder)}</span>` : ''}${rc ? `<span class="tag rep">회신 ${rc}</span>` : ''}${attCount(b) ? `<span class="tag">📎 첨부 ${attCount(b)}</span>` : ''}</div>
       <div class="bmeta">${esc(fmtDate(b.date))} · ${b.items.length}곳에 보냄${(b.atts || []).length ? ` · 📎 보낸 첨부 ${esc(b.atts.join(', '))}` : ''}${repKnown(b) ? ` · 회신 ${rc}건` : ''} · ${isOpen ? '접기 ▲' : '자세히 ▼'}</div></div></div>
       ${isOpen ? `<div class="bbody">${b.items.map(it => {
-        const rs = replies[it.threadId];
+        const rs = replies[rk(it)];
         const link = me && it.threadId && LIVE ? `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(me.email)}#all/${encodeURIComponent(it.threadId)}` : '';
         return `<div class="rrow"><div class="bmeta">✉ ${esc(realSubj(b, it))}</div><b>${esc(it.company || it.email)}</b>${it.service ? ' · ' + esc(it.service) : ''} <span class="bmeta">${esc(it.email)}${it.cc ? ' · 참조 ' + esc(it.cc) : ''}</span>
           ${rs === undefined ? '' : rs.length ? rs.map(r => {
             const who = (r.from.match(/^\s*"?([^"<]+?)"?\s*</) || [, r.from])[1];
-            const atts = (r.atts || []).map((a, k) => `<button class="att" data-att="${esc(r.id)}|${k}" data-tid="${esc(it.threadId)}" title="${esc(a.name)} 내려받기">📎 ${esc(a.name)}</button>`).join('');
+            const atts = (r.atts || []).map((a, k) => `<button class="att" data-att="${esc(r.id)}|${k}" data-tid="${esc(rk(it))}" title="${esc(a.name)} 내려받기">📎 ${esc(a.name)}</button>`).join('');
             return `<div class="reply"><div class="rline" role="button" tabindex="0" data-rep="${esc(r.id)}">
               <span class="rwho">${esc(who)}</span><span class="rsnip">${r.subject ? `<b class="rsubj">${esc(r.subject)}</b> · ` : ''}${esc(r.text.replace(/\s+/g, ' ').slice(0, 120))}</span>
               ${atts ? `<span class="atts">${atts}</span>` : ''}<span class="rdate">${esc(r.date)}</span></div>
@@ -649,7 +650,7 @@ async function recLabel() {
 }
 async function saveRecord(b) {
   const lid = await recLabel();
-  const data = {v:1, id:b.id, date:b.date, subject:b.subject, folder:b.folder || '', atts:b.atts || [], items:b.items.map(({company, service, email, cc, subject, id, threadId}) => ({company, service, email, cc, subject, id, threadId}))};
+  const data = {v:1, id:b.id, date:b.date, subject:b.subject, folder:b.folder || '', atts:b.atts || [], items:b.items.map(({company, service, email, cc, subject, id, threadId, mid}) => ({company, service, email, cc, subject, id, threadId, mid}))};
   const raw = buildRaw({name:'단체 메일 발송기', email: me.email}, me.email, '[단체메일 기록] ' + fill(b.subject, {}).trim(), JSON.stringify(data));
   const old = b.recId;
   const m = await gapi('messages', {method:'POST', body: JSON.stringify({raw, labelIds:[lid]})});
@@ -707,7 +708,14 @@ async function fetchReplies(list) {
       const mine = me.email.toLowerCase(), them = it.email.toLowerCase(), self = mine === them;
       const found = new Map();
       const orig = normSubj(realSubj(b, it));
-      const isReplyTo = m => { const sj = hdr(m, 'subject'); return RE_PREFIX.test(sj) && normSubj(sj) === orig; };
+      // 내가 보낸 메일의 고유 번호(Message-ID). 답장에는 이 번호가 In-Reply-To / References 에 꼭 들어가요.
+      if (!it.mid && it.id) {
+        try { const sm = await gapi(`messages/${encodeURIComponent(it.id)}?format=metadata&metadataHeaders=Message-ID`); it.mid = hdr(sm, 'message-id').trim(); } catch {}
+      }
+      const isReplyTo = m => {
+        if (it.mid) return (hdr(m, 'in-reply-to') + ' ' + hdr(m, 'references')).includes(it.mid);
+        const sj = hdr(m, 'subject'); return RE_PREFIX.test(sj) && normSubj(sj) === orig;  // 번호를 못 얻었을 때만 제목으로
+      };
       // 1) 같은 대화(스레드) 안의 답장
       const th = await gapi(`threads/${encodeURIComponent(it.threadId)}?format=full`);
       for (const m of th.messages || []) {
@@ -715,10 +723,10 @@ async function fetchReplies(list) {
         const from = hdr(m, 'from').toLowerCase();
         if (!self && from.includes(mine)) continue;          // 내가 쓴 추가 메일도 빼요 (나에게 보낸 시험은 예외)
         if ((m.labelIds || []).includes('DRAFT')) continue;
-        if (normSubj(hdr(m, 'subject')) !== orig) continue;  // 같은 대화로 묶였어도 제목이 다르면 회신 아님
+        if (!isReplyTo(m)) continue;                        // 그 메일에 단 답장이 아니면 빼요
         found.set(m.id, toReply(m));
       }
-      // 2) 대화가 끊긴 채로 온 답장: 그 주소에서 온 "Re: (보낸 제목)" 메일만 인정해요
+      // 2) 대화가 끊긴 채로 온 답장도, 그 메일에 단 답장인지 번호로 확인해요
       if (!self) {
         const q = `from:${them} after:${Math.floor(b.date / 1000)}`;
         const r = await gapi(`messages?maxResults=10&q=${encodeURIComponent(q)}`);
@@ -728,11 +736,11 @@ async function fetchReplies(list) {
           if (isReplyTo(m)) found.set(x.id, toReply(m));
         }
       }
-      replies[it.threadId] = [...found.values()];
+      replies[rk(it)] = [...found.values()];
       total += found.size;
       hmsg(`회신 확인 중… (${++n}/${items.length})`); renderHist();
     }
-    hmsg(`확인 완료: 회신 ${total}건`);
+    hmsg(`확인 완료: 회신 ${total}건`); try { localStorage.setItem(histKey(), JSON.stringify(hist.slice(0, 300))); } catch {}
   } catch (e) {
     const scope = /insufficient|scope|permission/i.test(e.message);
     hmsg(scope ? '회신을 읽을 권한이 없어요. 로그아웃 후 다시 로그인해서 권한 항목을 모두 체크해 주세요.' : '회신을 확인하지 못했어요: ' + e.message, true);
