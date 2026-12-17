@@ -64,6 +64,35 @@ button.glogin{background:var(--acc);border-color:var(--acc);color:#fff;font-weig
 .achip{display:inline-flex;align-items:center;gap:6px;padding:4px 4px 4px 12px;border:1px solid var(--line);border-radius:99px;background:var(--bg);font-size:14px;max-width:100%}
 .achip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .achip button{min-height:28px;padding:0 8px;border-radius:99px;border:0;background:transparent}
+.grow{flex:1;min-width:200px}
+.acwrap{position:relative}
+.ac{position:absolute;left:0;min-width:100%;width:max-content;max-width:min(520px,90vw);top:calc(100% + 2px);z-index:20;background:var(--panel);border:1px solid var(--acc);border-radius:8px;box-shadow:0 10px 30px #0b1f4b33;padding:4px}
+.ac div{padding:8px 10px;border-radius:6px;cursor:pointer;font-size:14px;line-height:1.4}
+.ac div:hover,.ac div.hi{background:light-dark(#fde6ef,#4a0d27)}
+.ac small{color:var(--mut)}
+td.acwrap{position:relative}
+.bcards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));margin-top:14px}
+.co{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden}
+.cohead{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.cohead b{font-size:17px}
+.person{display:flex;gap:10px;align-items:center;padding:8px 14px;border-top:1px dashed var(--line);margin:0;font-weight:400}
+.person:first-of-type{border-top:0}
+.person .who{flex:1}
+.role{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);flex:none}
+.role.to{border-color:var(--acc);color:var(--acc)}
+.pchk{width:20px;height:20px;flex:none;accent-color:var(--acc)}
+.icon{min-height:32px;padding:2px 10px;font-size:13px}
+.coedit{padding:12px 14px;display:grid;gap:8px}
+.coedit .prow{display:grid;grid-template-columns:1fr 1.4fr 90px 36px;gap:6px}
+.coedit input,.coedit select{padding:8px 10px}
+@media(max-width:600px){.coedit .prow{grid-template-columns:1fr 1fr}}
+.modal{position:fixed;inset:0;background:#0b1f4b88;display:grid;place-items:center;padding:16px;z-index:30}
+.mbox{background:var(--panel);border-radius:14px;width:min(640px,100%);max-height:85vh;display:flex;flex-direction:column}
+.mhead{padding:16px 20px;border-bottom:1px solid var(--line)}.mhead h2{margin-bottom:10px}
+.mlist{overflow:auto;padding:6px 20px}
+.mfoot{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.pick{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px dashed var(--line);margin:0;font-weight:400}
+.pick:first-child{border-top:0}
 .rdate{flex:none;font-size:12px;color:var(--mut)}
 .atts{display:flex;gap:6px;flex-wrap:nowrap;overflow:hidden;flex:0 1 auto;max-width:50%}.atts .att{flex:0 1 auto;min-width:0}
 .att{min-height:28px;padding:2px 10px;font-size:13px;border-radius:99px;border:1px solid var(--acc);color:var(--acc);background:var(--panel);max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -110,6 +139,7 @@ td.x{width:44px}
   <span class="mode" id="mode">미리보기 화면: 실제로는 발송되지 않습니다 (로그인도 예시입니다)</span>
   <nav class="tabs" role="tablist">
     <button class="tab on" id="tabSend" role="tab">메일 보내기</button>
+    <button class="tab" id="tabBook" role="tab">주소록</button>
     <button class="tab" id="tabHist" role="tab">보낸 기록 · 회신</button>
   </nav>
 </header>
@@ -123,7 +153,10 @@ td.x{width:44px}
     <label for="sname">받는 사람에게 보이는 이름</label>
     <input id="sname" placeholder="예: 김대은 / OO컴퍼니 김대은">
     <label for="ccAll">참조 (모든 메일에 함께 넣기, 선택)</label>
-    <input id="ccAll" placeholder="예: boss@company.com, team@company.com">
+    <div class="row" style="align-items:stretch">
+      <div class="grow acwrap"><input id="ccAll" placeholder="예: boss@company.com, team@company.com  (이름·이메일을 치면 주소록에서 찾아 줘요)" autocomplete="off"></div>
+      <button id="ccPick">주소록에서 고르기</button>
+    </div>
     <p class="hint" style="margin:6px 0 0">업체마다 다른 참조는 아래 "받는 곳"의 참조 칸에 적으세요.</p>
     <label for="subject">제목</label>
     <input id="subject" placeholder="예: [제휴 제안] {서비스명} 담당자님께">
@@ -161,6 +194,7 @@ td.x{width:44px}
     </table>
     <div class="row" style="margin-top:10px">
       <button id="add">+ 한 줄 추가</button>
+      <button id="rowPick">주소록에서 고르기</button>
       <button id="clear">모두 지우기</button>
       <button id="resetSent">보낸 기록 지우기</button>
       <span class="hint" id="count" style="margin:0"></span>
@@ -178,6 +212,28 @@ td.x{width:44px}
     <div class="cards" id="cards"></div>
   </section>
 </main>
+
+<main id="bookView" hidden>
+  <section class="wide">
+    <h2>주소록</h2>
+    <p class="hint">한 번이라도 메일을 보낸 곳(받는 사람과 참조)은 업체별로 자동 저장돼요. 직접 추가하거나 고칠 수도 있어요. 내 Gmail 안에 저장돼서 다른 컴퓨터에서도 보여요.</p>
+    <div class="row">
+      <input class="grow" id="bq" placeholder="업체명, 서비스명, 이름, 이메일로 찾기">
+      <button id="bAdd">+ 직접 추가</button>
+      <button class="primary" id="bToSend">선택한 사람에게 메일 쓰기 (<span id="bSelN">0</span>)</button>
+    </div>
+    <div class="msg" id="bookMsg"></div>
+    <div class="bcards" id="bCards"></div>
+  </section>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="mhead"><h2 id="mTitle">주소록에서 고르기</h2><input id="mq" placeholder="찾기"></div>
+    <div class="mlist" id="mlist"></div>
+    <div class="mfoot"><button id="mCancel">취소</button><button class="primary" id="mOk">넣기</button></div>
+  </div>
+</div>
 
 <main id="histView" hidden>
   <section class="wide">
@@ -417,7 +473,7 @@ $('rows').addEventListener('click', e => {
   rows.splice(+d, 1); status = {}; renderRows();
 });
 $('add').onclick = () => { rows.push({company:'',service:'',email:'',cc:'',contact:''}); renderRows(); };
-$('clear').onclick = () => { rows = []; status = {}; sent.clear(); curBatch = null; renderRows(); };
+$('clear').onclick = () => { rows = [{company:'',service:'',email:'',cc:'',contact:''}]; status = {}; sent.clear(); curBatch = null; renderRows(); };
 $('resetSent').onclick = () => { sent.clear(); curBatch = null; status = {}; $('sendMsg').textContent = ''; renderCards(); };
 ['subject','body'].forEach(id => $(id).addEventListener('input', () => { status = {}; renderCards(); }));
 
@@ -473,10 +529,10 @@ $('send').onclick = async () => {
   for (const [n, [r, i]] of list.entries()) {
     status[i] = {c:'wait', t:'보내는 중…'}; renderCards();
     try {
-      if (!LIVE) { await wait(400); status[i] = {c:'ok', t:'✓ 발송 완료 (미리보기: 실제로 보내지 않음)'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, email:r.email.trim(), subject: fill($('subject').value, r).replace(/[\r\n]+/g, ' ').trim(), id:'', threadId:''}); }
+      if (!LIVE) { await wait(400); status[i] = {c:'ok', t:'✓ 발송 완료 (미리보기: 실제로 보내지 않음)'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, contact:r.contact || '', email:r.email.trim(), subject: fill($('subject').value, r).replace(/[\r\n]+/g, ' ').trim(), id:'', threadId:''}); }
       else {
         const j = await gmailSend(r);
-        if (j.ok) { status[i] = {c:'ok', t:'✓ 발송 완료'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, email:r.email.trim(), cc:ccOf(r).join(', '), subject: fill($('subject').value, r).replace(/[\r\n]+/g, ' ').trim(), id:j.id, threadId:j.threadId}); saveHist(); }
+        if (j.ok) { status[i] = {c:'ok', t:'✓ 발송 완료'}; sent.add(r.email.trim().toLowerCase()); ok++; curBatch.items.push({company:r.company, service:r.service, contact:r.contact || '', email:r.email.trim(), cc:ccOf(r).join(', '), subject: fill($('subject').value, r).replace(/[\r\n]+/g, ' ').trim(), id:j.id, threadId:j.threadId}); saveHist(); }
         else { status[i] = {c:'err', t:'✗ 실패: ' + j.error}; fail++; if (j.relogin) { me = null; token = null; clearSession(); renderWho('로그인이 만료됐어요. 다시 로그인한 뒤 "전체 보내기"를 누르면 아직 안 보낸 곳만 보내요.'); break; } }
         await wait(1000); // Gmail 제한을 피하려고 1초씩 쉬어 갑니다
       }
@@ -497,8 +553,9 @@ let openRep = new Set();
 let hist = [], curBatch = null, folders = [], curFolder = '*', open = new Set(), replies = {}, labelIds = {};
 const ROOT = '단체메일';
 const histKey = () => 'mailHist:' + (me ? me.email : '');
-function saveHist() { try { localStorage.setItem(histKey(), JSON.stringify(hist.slice(0, 300))); } catch {} renderHist(); }
+function saveHist() { try { localStorage.setItem(histKey(), JSON.stringify(hist.slice(0, 300))); } catch {} renderHist(); renderBook(); }
 function loadHist() {
+  loadBookLocal();
   try { hist = JSON.parse(localStorage.getItem(histKey()) || '[]'); } catch { hist = []; }
   if (!LIVE && !hist.length) hist = DEMO_HIST();
   folders = [...new Set([...folders, ...hist.map(b => b.folder).filter(Boolean)])];
@@ -650,7 +707,7 @@ async function recLabel() {
 }
 async function saveRecord(b) {
   const lid = await recLabel();
-  const data = {v:1, id:b.id, date:b.date, subject:b.subject, folder:b.folder || '', atts:b.atts || [], items:b.items.map(({company, service, email, cc, subject, id, threadId, mid}) => ({company, service, email, cc, subject, id, threadId, mid}))};
+  const data = {v:1, id:b.id, date:b.date, subject:b.subject, folder:b.folder || '', atts:b.atts || [], items:b.items.map(({company, service, contact, email, cc, subject, id, threadId, mid}) => ({company, service, contact, email, cc, subject, id, threadId, mid}))};
   const raw = buildRaw({name:'단체 메일 발송기', email: me.email}, me.email, '[단체메일 기록] ' + fill(b.subject, {}).trim(), JSON.stringify(data));
   const old = b.recId;
   const m = await gapi('messages', {method:'POST', body: JSON.stringify({raw, labelIds:[lid]})});
@@ -667,10 +724,11 @@ async function loadRemote() {
       ids = ids.concat((r.messages || []).map(m => m.id)); page = r.nextPageToken || '';
     } while (page && ids.length < 500);
     const known = new Map(hist.filter(b => b.recId).map(b => [b.recId, b]));
-    const remote = [];
+    const remote = [], bookRemote = [];
     for (const id of ids) {
       if (known.has(id)) { remote.push(known.get(id)); continue; }
-      try { const m = await gapi(`messages/${encodeURIComponent(id)}?format=full`); const d = JSON.parse(textOf(m.payload)); if (d && d.id) remote.push({...d, recId: id}); } catch {}
+      if (id === bookRecId) continue;
+      try { const m = await gapi(`messages/${encodeURIComponent(id)}?format=full`); const d = JSON.parse(textOf(m.payload)); if (d && d.kind === 'book') bookRemote.push({...d, recId: id}); else if (d && d.id) remote.push({...d, recId: id}); } catch {}
     }
     const byId = new Map();
     remote.forEach(b => { const o = byId.get(b.id); if (!o || o.recId < b.recId) byId.set(b.id, b); });
@@ -679,6 +737,13 @@ async function loadRemote() {
     hist = [...byId.values()].sort((a, b) => b.date - a.date);
     folders = [...new Set([...folders, ...hist.map(b => b.folder).filter(Boolean)])];
     saveHist();
+    if (bookRemote.length) {
+      bookRemote.sort((a, b) => (b.at || 0) - (a.at || 0));
+      const newest = bookRemote[0];
+      if (!bookRecId || (newest.at || 0) > (bookEdits.at || 0)) { bookEdits = {at: newest.at || 0, cos: newest.cos || {}}; bookRecId = newest.recId; saveBookLocal(); }
+      for (const extra of bookRemote.slice(1)) gapi(`messages/${encodeURIComponent(extra.recId)}/trash`, {method:'POST'}).catch(() => {});
+    }
+    renderBook();
   } catch (e) { hmsg('Gmail에서 보낸 기록을 불러오지 못했어요: ' + e.message, true); }
 }
 
@@ -752,14 +817,211 @@ $('checkReplies').onclick = () => {
   list.forEach(b => open.add(b.id)); fetchReplies(list);
 };
 
-// ---- 탭
-function showTab(h) {
-  $('sendView').hidden = h; $('histView').hidden = !h;
-  $('tabSend').classList.toggle('on', !h); $('tabHist').classList.toggle('on', h);
-  if (h) renderHist();
+
+// ================= 주소록 =================
+// 보낸 기록에서 자동으로 만들고, 직접 고친 내용(bookEdits)을 위에 덮어써요.
+// 고친 내용은 내 Gmail 숨김 라벨에 기록 메일 하나로 저장돼요.
+let bookEdits = {at: 0, cos: {}}, bookRecId = null, bookSel = new Set(), bookEditing = null;
+const bookKey = () => 'mailBook:' + (me ? me.email : '');
+const coKeyOf = (co, email) => (co || '').trim().toLowerCase() || '@' + String(email || '').split('@')[1];
+function loadBookLocal() { bookEdits = {at: 0, cos: {}}; bookRecId = null; try { const d = JSON.parse(localStorage.getItem(bookKey()) || 'null'); if (d) { bookEdits = d.edits || {at: 0, cos: {}}; bookRecId = d.recId || null; } } catch {} }
+function saveBookLocal() { try { localStorage.setItem(bookKey(), JSON.stringify({edits: bookEdits, recId: bookRecId})); } catch {} }
+async function saveBook() {
+  bookEdits.at = Date.now(); saveBookLocal(); renderBook();
+  if (!LIVE) return;
+  try {
+    const lid = await recLabel();
+    const raw = buildRaw({name:'단체 메일 발송기', email: me.email}, me.email, '[단체메일 주소록]', JSON.stringify({v:1, kind:'book', at: bookEdits.at, cos: bookEdits.cos}));
+    const old = bookRecId;
+    const m = await gapi('messages', {method:'POST', body: JSON.stringify({raw, labelIds:[lid]})});
+    bookRecId = m.id; saveBookLocal();
+    if (old) gapi(`messages/${encodeURIComponent(old)}/trash`, {method:'POST'}).catch(() => {});
+  } catch (e) { $('bookMsg').className = 'msg err'; $('bookMsg').textContent = '주소록을 Gmail에 저장하지 못했어요: ' + e.message; }
 }
-$('tabSend').onclick = () => showTab(false);
-$('tabHist').onclick = () => showTab(true);
+function buildBook() {
+  const map = new Map();
+  const get = (co, email) => { const k = coKeyOf(co, email); if (!map.has(k)) map.set(k, {key:k, co: co || '', svc:'', sent:0, last:0, reply:false, people:new Map()}); return map.get(k); };
+  const addP = (c, email, name, role, date) => {
+    email = String(email || '').trim().toLowerCase(); if (!EMAIL.test(email)) return;
+    const p = c.people.get(email) || {email, name:'', to:0, cc:0, last:0};
+    if (name && !p.name) p.name = name; p[role]++; p.last = Math.max(p.last, date); c.people.set(email, p);
+  };
+  for (const b of [...hist].sort((x, y) => x.date - y.date)) for (const it of b.items) {
+    const c = get(it.company, it.email);
+    if (it.company) c.co = it.company; if (it.service) c.svc = it.service;
+    c.sent++; c.last = Math.max(c.last, b.date);
+    if ((replies[rk(it)] || []).length) c.reply = true;
+    addP(c, it.email, it.contact, 'to', b.date);
+    splitMails(it.cc).forEach(e => addP(c, e, '', 'cc', b.date));
+  }
+  for (const [k, e] of Object.entries(bookEdits.cos)) {
+    if (e.deleted) { map.delete(k); continue; }
+    const c = map.get(k) || {key:k, co:'', svc:'', sent:0, last:0, reply:false, people:new Map()};
+    if (e.co !== undefined) c.co = e.co; if (e.svc !== undefined) c.svc = e.svc;
+    if (e.people) { const old = c.people; c.people = new Map(); for (const p of e.people) { const o = old.get(p.email) || {to:0, cc:0, last:0}; c.people.set(p.email, {...o, email:p.email, name:p.name, role:p.role}); } }
+    map.set(k, c);
+  }
+  return [...map.values()].map(c => ({...c, people:[...c.people.values()].map(p => ({...p, role: p.role || (p.to >= p.cc ? 'to' : 'cc')}))}))
+    .filter(c => c.people.length).sort((a, b) => b.last - a.last || a.co.localeCompare(b.co, 'ko'));
+}
+const bookPeople = () => buildBook().flatMap(c => c.people.map(p => ({...p, co:c.co, svc:c.svc, key:c.key})));
+const hit = (t, q) => !q || t.toLowerCase().includes(q.toLowerCase());
+const fmtDay = t => t ? new Date(t).toLocaleDateString('ko-KR', {month:'long', day:'numeric'}) : '-';
+
+function renderBook() {
+  if (!$('bCards')) return;
+  const q = $('bq').value.trim(), list = buildBook().filter(c => hit([c.co, c.svc, ...c.people.flatMap(p => [p.name, p.email])].join(' '), q));
+  $('bCards').innerHTML = list.length ? list.map(c => {
+    if (bookEditing && bookEditing.key === c.key) return editCard(bookEditing);
+    return `<div class="co"><div class="cohead"><div style="flex:1"><b>${esc(c.co || '(업체명 없음)')}</b>${c.reply ? '<span class="tag rep">회신</span>' : ''}<div class="bmeta">${esc(c.svc || '서비스명 없음')} · ${c.sent ? `${c.sent}번 보냄 · 마지막 ${esc(fmtDay(c.last))}` : '직접 추가'}</div></div><button class="icon" data-bedit="${esc(c.key)}">✎ 고치기</button></div>
+      ${c.people.map(p => `<label class="person"><input type="checkbox" class="pchk" data-bsel="${esc(p.email)}" ${bookSel.has(p.email) ? 'checked' : ''}><span class="who">${p.name ? `<b>${esc(p.name)}</b> ` : ''}<span class="bmeta">${esc(p.email)}</span></span><span class="role ${p.role === 'to' ? 'to' : ''}">${p.role === 'to' ? '받는 사람' : '참조'}</span></label>`).join('')}</div>`;
+  }).join('') : `<p class="hint">${q ? '찾는 업체가 없어요.' : '아직 주소록이 비어 있어요. 메일을 보내면 자동으로 채워지고, "+ 직접 추가"로 넣을 수도 있어요.'}</p>`;
+  if (bookEditing && bookEditing.isNew && !list.some(c => c.key === bookEditing.key)) $('bCards').insertAdjacentHTML('afterbegin', editCard(bookEditing));
+  $('bSelN').textContent = bookSel.size;
+}
+function editCard(e) {
+  return `<div class="co" id="coEdit"><div class="coedit">
+    <input id="eCo" value="${esc(e.co)}" placeholder="업체명">
+    <input id="eSvc" value="${esc(e.svc)}" placeholder="서비스명">
+    <div class="bmeta">사람 (이름 · 이메일 · 받는 사람/참조)</div>
+    ${e.people.map((p, i) => `<div class="prow"><input data-pi="${i}" data-pk="name" value="${esc(p.name)}" placeholder="이름"><input data-pi="${i}" data-pk="email" value="${esc(p.email)}" placeholder="이메일"><select data-pi="${i}" data-pk="role"><option value="to" ${p.role === 'to' ? 'selected' : ''}>받는 사람</option><option value="cc" ${p.role === 'cc' ? 'selected' : ''}>참조</option></select><button class="icon" data-pdel="${i}" aria-label="빼기">✕</button></div>`).join('')}
+    <div class="row"><button class="icon" id="eAddP">+ 사람 추가</button></div>
+    <div class="row" style="justify-content:space-between"><button class="icon" id="eDel" ${e.isNew ? 'hidden' : ''}>${e.sure ? '정말 지울까요? 한 번 더' : '업체 지우기'}</button><span class="row"><button class="icon" id="eCancel">취소</button><button class="primary icon" id="eSave">저장</button></span></div>
+  </div></div>`;
+}
+$('bq').oninput = renderBook;
+$('bCards').addEventListener('change', e => {
+  const c = e.target.closest('[data-bsel]'); if (c) { c.checked ? bookSel.add(c.dataset.bsel) : bookSel.delete(c.dataset.bsel); $('bSelN').textContent = bookSel.size; }
+  const pi = e.target.dataset.pi; if (pi !== undefined && bookEditing) bookEditing.people[+pi][e.target.dataset.pk] = e.target.value;
+});
+$('bCards').addEventListener('input', e => {
+  const pi = e.target.dataset.pi; if (pi !== undefined && bookEditing) bookEditing.people[+pi][e.target.dataset.pk] = e.target.value;
+  if (e.target.id === 'eCo' && bookEditing) bookEditing.co = e.target.value;
+  if (e.target.id === 'eSvc' && bookEditing) bookEditing.svc = e.target.value;
+});
+$('bCards').addEventListener('click', e => {
+  const ed = e.target.closest('[data-bedit]');
+  if (ed) { const c = buildBook().find(x => x.key === ed.dataset.bedit); bookEditing = {key:c.key, co:c.co, svc:c.svc, people:c.people.map(p => ({name:p.name, email:p.email, role:p.role}))}; return renderBook(); }
+  if (!bookEditing) return;
+  const pd = e.target.closest('[data-pdel]'); if (pd) { bookEditing.people.splice(+pd.dataset.pdel, 1); return renderBook(); }
+  if (e.target.id === 'eAddP') { bookEditing.people.push({name:'', email:'', role:'to'}); return renderBook(); }
+  if (e.target.id === 'eCancel') { bookEditing = null; $('bookMsg').textContent = ''; return renderBook(); }
+  if (e.target.id === 'eDel') {
+    if (!bookEditing.sure) { bookEditing.sure = true; return renderBook(); }
+    bookEdits.cos[bookEditing.key] = {deleted: true}; bookEditing = null; return saveBook();
+  }
+  if (e.target.id === 'eSave') {
+    const people = bookEditing.people.map(p => ({name: p.name.trim(), email: p.email.trim().toLowerCase(), role: p.role})).filter(p => p.email);
+    const bad = people.filter(p => !EMAIL.test(p.email));
+    if (!bookEditing.co.trim() || !people.length || bad.length) { $('bookMsg').className = 'msg err'; $('bookMsg').textContent = bad.length ? '이메일 형식을 확인해 주세요: ' + bad.map(p => p.email).join(', ') : '업체명과 이메일 하나 이상은 있어야 해요.'; return; }
+    const newKey = coKeyOf(bookEditing.co, people[0].email);
+    if (newKey !== bookEditing.key && !bookEditing.isNew) bookEdits.cos[bookEditing.key] = {deleted: true};
+    bookEdits.cos[newKey] = {co: bookEditing.co.trim(), svc: bookEditing.svc.trim(), people};
+    bookEditing = null; $('bookMsg').className = 'msg'; $('bookMsg').textContent = '저장했어요.'; saveBook();
+  }
+});
+$('bAdd').onclick = () => { bookEditing = {key: 'new' + Date.now(), isNew: true, co:'', svc:'', people:[{name:'', email:'', role:'to'}]}; $('bq').value = ''; renderBook(); $('eCo')?.focus(); };
+
+// 주소록 사람들 → 받는 곳 줄로 (같은 업체에서 받는 사람과 참조를 같이 고르면 참조 칸에 넣어요)
+function peopleToRows(emails) {
+  const ps = bookPeople().filter(p => emails.includes(p.email));
+  const byCo = new Map(); ps.forEach(p => { if (!byCo.has(p.key)) byCo.set(p.key, []); byCo.get(p.key).push(p); });
+  rows = rows.filter(r => r.email.trim() || r.company.trim());
+  for (const group of byCo.values()) {
+    const tos = group.filter(p => p.role === 'to'), ccs = group.filter(p => p.role === 'cc');
+    const mains = tos.length ? tos : ccs, extra = tos.length ? ccs : [];
+    for (const p of mains) {
+      const ex = rows.find(r => r.email.trim().toLowerCase() === p.email);
+      if (ex) ex.cc = [...new Set([...splitMails(ex.cc), ...extra.map(x => x.email)])].join(', ');  // 이미 있는 줄이면 참조만 더해요
+      else rows.push({company:p.co, service:p.svc, email:p.email, cc: extra.map(x => x.email).join(', '), contact:p.name});
+    }
+  }
+  if (!rows.length) rows = [{company:'',service:'',email:'',cc:'',contact:''}];
+  status = {}; renderRows();
+}
+$('bToSend').onclick = () => { if (!bookSel.size) { $('bookMsg').className = 'msg err'; $('bookMsg').textContent = '먼저 사람을 체크해 주세요.'; return; } peopleToRows([...bookSel]); bookSel.clear(); showTab('send'); };
+
+// ---- 주소록에서 고르기 창 (받는 곳 / 참조)
+let pickMode = 'rows', picked = new Set();
+function openPick(m) {
+  pickMode = m; picked = new Set(); $('mq').value = '';
+  $('mTitle').textContent = m === 'cc' ? '참조에 넣을 사람 고르기' : '받는 곳에 넣을 사람 고르기';
+  renderPick(); $('modal').hidden = false; $('mq').focus();
+}
+function renderPick() {
+  const q = $('mq').value.trim(), ps = bookPeople().filter(p => hit(p.name + ' ' + p.email + ' ' + p.co + ' ' + p.svc, q));
+  $('mlist').innerHTML = ps.length ? ps.map(p => `<label class="pick"><input type="checkbox" class="pchk" data-pe="${esc(p.email)}" ${picked.has(p.email) ? 'checked' : ''}><span style="flex:1">${p.name ? `<b>${esc(p.name)}</b> ` : ''}${esc(p.email)}<br><span class="bmeta">${esc(p.co)}${p.svc ? ' · ' + esc(p.svc) : ''}</span></span><span class="role ${p.role === 'to' ? 'to' : ''}">${p.role === 'to' ? '받는 사람' : '참조'}</span></label>`).join('')
+    : '<p class="hint" style="padding:12px 0">주소록이 비어 있거나 찾는 사람이 없어요.</p>';
+}
+$('mq').oninput = renderPick;
+$('mlist').onchange = e => { const c = e.target.closest('[data-pe]'); if (c) c.checked ? picked.add(c.dataset.pe) : picked.delete(c.dataset.pe); };
+const closePick = () => { $('modal').hidden = true; };
+$('mCancel').onclick = closePick;
+$('modal').onclick = e => { if (e.target === $('modal')) closePick(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden) closePick(); });
+function addCc(emails) {
+  const cur = splitMails($('ccAll').value);
+  emails.forEach(e => { if (!cur.map(x => x.toLowerCase()).includes(e)) cur.push(e); });
+  $('ccAll').value = cur.join(', '); status = {}; renderCards();
+}
+$('mOk').onclick = () => { if (pickMode === 'cc') addCc([...picked]); else peopleToRows([...picked]); closePick(); };
+$('ccPick').onclick = () => openPick('cc');
+$('rowPick').onclick = () => openPick('rows');
+
+// ---- 자동완성 (받는 곳 업체명·이메일 칸, 공통 참조 칸)
+let acBox = null, acItems = [], acIdx = 0, acPick = null;
+function closeAc() { acBox?.remove(); acBox = null; acItems = []; }
+function showAc(anchor, items, render, onPick) {
+  closeAc(); if (!items.length) return;
+  acItems = items; acIdx = 0; acPick = onPick;
+  acBox = document.createElement('div'); acBox.className = 'ac';
+  acBox.innerHTML = items.map((x, n) => `<div data-ac="${n}" class="${n ? '' : 'hi'}">${render(x)}</div>`).join('');
+  acBox.addEventListener('mousedown', e => { const d = e.target.closest('[data-ac]'); if (!d) return; e.preventDefault(); const f = acPick, x = acItems[+d.dataset.ac]; closeAc(); f(x); });
+  anchor.appendChild(acBox);
+}
+function acKey(e) {
+  if (!acBox) return false;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); acIdx = (acIdx + (e.key === 'ArrowDown' ? 1 : -1) + acItems.length) % acItems.length; acBox.querySelectorAll('[data-ac]').forEach((d, n) => d.classList.toggle('hi', n === acIdx)); return true; }
+  if (e.key === 'Enter') { e.preventDefault(); const f = acPick, x = acItems[acIdx]; closeAc(); f(x); return true; }
+  if (e.key === 'Escape') { closeAc(); return true; }
+  return false;
+}
+$('rows').addEventListener('input', e => {
+  const t = e.target, k = t.dataset.k; if (k !== 'company' && k !== 'email') return;
+  const q = t.value.trim(); if (!q) return closeAc();
+  const i = +t.dataset.i;
+  const cos = buildBook().filter(c => hit(c.co + ' ' + c.svc + ' ' + c.people.map(p => p.email + ' ' + p.name).join(' '), q)).slice(0, 6);
+  t.parentNode.classList.add('acwrap');
+  showAc(t.parentNode, cos, c => `<b>${esc(c.co || '(업체명 없음)')}</b>${c.svc ? ' · ' + esc(c.svc) : ''}<br><small>${esc(c.people.filter(p => p.role === 'to').map(p => p.email).join(', ') || c.people[0].email)}${c.people.some(p => p.role === 'cc') ? ' · 참조 ' + esc(c.people.filter(p => p.role === 'cc').map(p => p.email).join(', ')) : ''}</small>`, c => {
+    const to = c.people.find(p => p.role === 'to') || c.people[0];
+    rows[i] = {company:c.co, service:c.svc, email:to.email, cc:c.people.filter(p => p.role === 'cc' && p.email !== to.email).map(p => p.email).join(', '), contact:to.name || rows[i].contact || ''};
+    status = {}; renderRows();
+  });
+});
+$('rows').addEventListener('keydown', e => { acKey(e); });
+$('ccAll').addEventListener('input', () => {
+  const v = $('ccAll').value, last = v.split(/[,;]/).pop().trim();
+  if (!last || last.includes('@') && EMAIL.test(last)) return closeAc();
+  const have = splitMails(v).map(x => x.toLowerCase());
+  const ps = bookPeople().filter(p => !have.includes(p.email) && hit(p.name + ' ' + p.email + ' ' + p.co, last)).slice(0, 6);
+  showAc($('ccAll').parentNode, ps, p => `${p.name ? `<b>${esc(p.name)}</b> ` : ''}${esc(p.email)}<br><small>${esc(p.co)}</small>`, p => {
+    const parts = $('ccAll').value.split(/[,;]/); parts.pop();
+    $('ccAll').value = [...parts.map(x => x.trim()).filter(Boolean), p.email].join(', ') + ', '; $('ccAll').focus(); status = {}; renderCards();
+  });
+});
+$('ccAll').addEventListener('keydown', e => { acKey(e); });
+document.addEventListener('focusout', () => setTimeout(() => { if (acBox && !acBox.parentNode.contains(document.activeElement)) closeAc(); }, 150));
+
+// ---- 탭
+function showTab(v) {
+  if (v === true) v = 'hist'; if (v === false) v = 'send';
+  $('sendView').hidden = v !== 'send'; $('bookView').hidden = v !== 'book'; $('histView').hidden = v !== 'hist';
+  $('tabSend').classList.toggle('on', v === 'send'); $('tabBook').classList.toggle('on', v === 'book'); $('tabHist').classList.toggle('on', v === 'hist');
+  if (v === 'hist') renderHist(); if (v === 'book') renderBook();
+}
+$('tabSend').onclick = () => showTab('send');
+$('tabBook').onclick = () => showTab('book');
+$('tabHist').onclick = () => showTab('hist');
 
 renderRows();
 initGoogle();
